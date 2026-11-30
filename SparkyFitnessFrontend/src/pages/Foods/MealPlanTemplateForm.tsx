@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/accordion';
 import { ToastAction } from '@/components/ui/toast';
 import { copyDayAssignments, countAssignmentsByDay } from '@workspace/shared';
-import { Copy, Edit, X } from 'lucide-react';
+import { Copy, Edit, Lock, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mealViewOptions } from '@/hooks/Foods/useMeals';
 import { foodViewOptions } from '@/hooks/Foods/useFoods';
@@ -182,6 +182,25 @@ function resolveTargetDays(linkedDays: number[], editedDay: number): number[] {
     : [editedDay];
 }
 
+/** Full-day sync mode: one linked day (the lowest-numbered one, so it's
+ * always the same, predictable day) is the only editable "source" day;
+ * every other linked day is locked and gets completely replaced with a
+ * copy of the source day's current content after every change — like
+ * running "Copy to…" automatically. This is a different, stricter model
+ * than the identity-matched mirroring above, and the two are mutually
+ * exclusive per edit: a change on the source day takes this path instead
+ * of the identity-matched one. */
+function resyncLinkedDays<T extends MealPlanTemplateAssignment>(
+  items: T[],
+  masterDay: number,
+  linkedDays: number[]
+): T[] {
+  const otherDays = linkedDays.filter((day) => day !== masterDay);
+  return otherDays.length > 0
+    ? copyDayAssignments(items, masterDay, otherDays)
+    : items;
+}
+
 /** Average per-day totals across `days`. Callers treat an empty `days` as
  * "nothing to show" rather than a literal zero total. */
 function averageDailyTotals(
@@ -287,6 +306,19 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   // editing behaves like "edit the whole week" until narrowed; this is a
   // local draft setting, never saved with the plan.
   const [linkedDays, setLinkedDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  // Full-day sync: when on, only the lowest-numbered linked day stays
+  // editable and every other linked day is locked and kept an exact copy
+  // of it. Off by default so identity-matched mirroring (above) applies.
+  const [fullSyncEnabled, setFullSyncEnabled] = useState(false);
+  // Which days' accordion sections are expanded. Controlled so a day that
+  // becomes locked (full sync turns on, or the link selection changes) can
+  // be force-collapsed rather than staying open from before it was locked.
+  const [openDays, setOpenDays] = useState<string[]>([]);
+
+  const masterDay =
+    fullSyncEnabled && linkedDays.length > 1 ? Math.min(...linkedDays) : null;
+  const isDayLocked = (day: number) =>
+    masterDay !== null && linkedDays.includes(day) && day !== masterDay;
 
   const queryClient = useQueryClient();
   const { data: availableMealTypes = [] } = useMealTypes();
@@ -433,6 +465,54 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
     });
   };
 
+  // Toasts a full-day sync (count = how many other linked days were just
+  // replaced), with an Undo that restores the full previous state.
+  const notifySynced = (count: number, undo: () => void) => {
+    if (count <= 0) return;
+    toast({
+      title: t('mealPlanTemplateForm.syncedToDays', {
+        count,
+        defaultValue_one: `Synced to ${count} day`,
+        defaultValue_other: `Synced to ${count} days`,
+      }),
+      action: (
+        <ToastAction
+          altText={t('mealPlanTemplateForm.undoCopy', 'Undo')}
+          onClick={undo}
+        >
+          {t('mealPlanTemplateForm.undoCopy', 'Undo')}
+        </ToastAction>
+      ),
+    });
+  };
+
+  // Turning sync on immediately makes the other linked days an exact copy
+  // of the (new) source day, rather than waiting for the next edit, and
+  // force-collapses them since they're no longer individually editable.
+  const handleFullSyncChange = (enabled: boolean) => {
+    setFullSyncEnabled(enabled);
+    if (enabled && linkedDays.length > 1) {
+      const newMaster = Math.min(...linkedDays);
+      setAssignments((prev) => resyncLinkedDays(prev, newMaster, linkedDays));
+      setExtendedAssignments((prev) =>
+        resyncLinkedDays(prev, newMaster, linkedDays)
+      );
+      setOpenDays((prev) => prev.filter((v) => Number(v) === newMaster));
+    }
+  };
+
+  // Keeps the source day and the locked set correct as the link selection
+  // itself changes, while sync is already on.
+  const handleLinkedDaysChange = (days: number[]) => {
+    setLinkedDays(days);
+    if (fullSyncEnabled && days.length > 1) {
+      const newMaster = Math.min(...days);
+      setAssignments((prev) => resyncLinkedDays(prev, newMaster, days));
+      setExtendedAssignments((prev) => resyncLinkedDays(prev, newMaster, days));
+      setOpenDays((prev) => prev.filter((v) => Number(v) === newMaster));
+    }
+  };
+
   const handleAddFood = (day: number, mealType: string) => {
     setEditingAssignmentIndex(null);
     setCurrentDay(day);
@@ -457,33 +537,83 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
         };
         const extendedPatch =
           await fetchNutritionForAssignment(updatedAssignment);
-
-        const matchedIndices = linkedMatchedIndices(
-          assignments,
-          editingAssignmentIndex,
-          linkedDays
-        );
         const previousAssignments = assignments;
         const previousExtended = extendedAssignments;
-        setAssignments((prev) =>
-          prev.map((a, i) =>
-            matchedIndices.has(i) ? { ...a, quantity, unit } : a
-          )
-        );
-        setExtendedAssignments((prev) =>
-          prev.map((a, i) =>
-            matchedIndices.has(i)
-              ? { ...extendedPatch, day_of_week: a.day_of_week }
-              : a
-          )
-        );
-        setEditingAssignmentIndex(null);
 
-        notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
-          setAssignments(previousAssignments);
-          setExtendedAssignments(previousExtended);
-        });
+        if (masterDay !== null && assignmentAtIndex.day_of_week === masterDay) {
+          const updated = assignments.map((a, i) =>
+            i === editingAssignmentIndex ? updatedAssignment : a
+          );
+          const updatedExt = extendedAssignments.map((a, i) =>
+            i === editingAssignmentIndex ? extendedPatch : a
+          );
+          setAssignments(resyncLinkedDays(updated, masterDay, linkedDays));
+          setExtendedAssignments(
+            resyncLinkedDays(updatedExt, masterDay, linkedDays)
+          );
+          setEditingAssignmentIndex(null);
+          notifySynced(linkedDays.length - 1, () => {
+            setAssignments(previousAssignments);
+            setExtendedAssignments(previousExtended);
+          });
+        } else {
+          const matchedIndices = linkedMatchedIndices(
+            assignments,
+            editingAssignmentIndex,
+            linkedDays
+          );
+          setAssignments((prev) =>
+            prev.map((a, i) =>
+              matchedIndices.has(i) ? { ...a, quantity, unit } : a
+            )
+          );
+          setExtendedAssignments((prev) =>
+            prev.map((a, i) =>
+              matchedIndices.has(i)
+                ? { ...extendedPatch, day_of_week: a.day_of_week }
+                : a
+            )
+          );
+          setEditingAssignmentIndex(null);
+
+          notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
+            setAssignments(previousAssignments);
+            setExtendedAssignments(previousExtended);
+          });
+        }
       }
+    } else if (masterDay !== null && currentDay === masterDay) {
+      const baseAssignment: MealPlanTemplateAssignment = {
+        item_type: 'meal',
+        day_of_week: currentDay,
+        meal_type: currentMealType,
+        meal_id: meal.id,
+        meal_name: meal.name,
+        quantity,
+        unit,
+      };
+      const baseExtended = await fetchNutritionForAssignment(baseAssignment);
+      const previousAssignments = assignments;
+      const previousExtended = extendedAssignments;
+
+      setAssignments(
+        resyncLinkedDays(
+          [...assignments, baseAssignment],
+          masterDay,
+          linkedDays
+        )
+      );
+      setExtendedAssignments(
+        resyncLinkedDays(
+          [...extendedAssignments, baseExtended],
+          masterDay,
+          linkedDays
+        )
+      );
+      notifySynced(linkedDays.length - 1, () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
     } else {
       const targetDays = resolveTargetDays(linkedDays, currentDay);
       const baseAssignment: MealPlanTemplateAssignment = {
@@ -564,34 +694,98 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
           brand: displayBrand(food.brand),
         };
 
-        const matchedIndices = linkedMatchedIndices(
-          assignments,
-          editingAssignmentIndex,
-          linkedDays
-        );
         const previousAssignments = assignments;
         const previousExtended = extendedAssignments;
-        setAssignments((prev) =>
-          prev.map((a, i) =>
-            matchedIndices.has(i)
+
+        if (masterDay !== null && assignmentAtIndex.day_of_week === masterDay) {
+          const updated = assignments.map((a, i) =>
+            i === editingAssignmentIndex
               ? { ...a, quantity, unit, variant_id: selectedVariant.id }
               : a
-          )
-        );
-        setExtendedAssignments((prev) =>
-          prev.map((a, i) =>
-            matchedIndices.has(i)
-              ? { ...extendedPatch, day_of_week: a.day_of_week }
-              : a
-          )
-        );
-        setEditingAssignmentIndex(null);
+          );
+          const updatedExt = extendedAssignments.map((a, i) =>
+            i === editingAssignmentIndex ? extendedPatch : a
+          );
+          setAssignments(resyncLinkedDays(updated, masterDay, linkedDays));
+          setExtendedAssignments(
+            resyncLinkedDays(updatedExt, masterDay, linkedDays)
+          );
+          setEditingAssignmentIndex(null);
+          notifySynced(linkedDays.length - 1, () => {
+            setAssignments(previousAssignments);
+            setExtendedAssignments(previousExtended);
+          });
+        } else {
+          const matchedIndices = linkedMatchedIndices(
+            assignments,
+            editingAssignmentIndex,
+            linkedDays
+          );
+          setAssignments((prev) =>
+            prev.map((a, i) =>
+              matchedIndices.has(i)
+                ? { ...a, quantity, unit, variant_id: selectedVariant.id }
+                : a
+            )
+          );
+          setExtendedAssignments((prev) =>
+            prev.map((a, i) =>
+              matchedIndices.has(i)
+                ? { ...extendedPatch, day_of_week: a.day_of_week }
+                : a
+            )
+          );
+          setEditingAssignmentIndex(null);
 
-        notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
-          setAssignments(previousAssignments);
-          setExtendedAssignments(previousExtended);
-        });
+          notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
+            setAssignments(previousAssignments);
+            setExtendedAssignments(previousExtended);
+          });
+        }
       }
+    } else if (masterDay !== null && currentDay === masterDay) {
+      const baseAssignment: MealPlanTemplateAssignment = {
+        item_type: 'food',
+        day_of_week: currentDay,
+        meal_type: currentMealType,
+        food_id: food.id,
+        food_name: food.name,
+        variant_id: selectedVariant.id,
+        quantity,
+        unit,
+      };
+      const baseExtended: ExtendedAssignment = {
+        ...baseAssignment,
+        calories: selectedVariant.calories,
+        protein: selectedVariant.protein,
+        carbs: selectedVariant.carbs,
+        fat: selectedVariant.fat,
+        serving_size: selectedVariant.serving_size,
+        serving_unit: selectedVariant.serving_unit,
+        images: usableFoodImages(food.images),
+        brand: displayBrand(food.brand),
+      };
+
+      const previousAssignments = assignments;
+      const previousExtended = extendedAssignments;
+      setAssignments(
+        resyncLinkedDays(
+          [...assignments, baseAssignment],
+          masterDay,
+          linkedDays
+        )
+      );
+      setExtendedAssignments(
+        resyncLinkedDays(
+          [...extendedAssignments, baseExtended],
+          masterDay,
+          linkedDays
+        )
+      );
+      notifySynced(linkedDays.length - 1, () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
     } else {
       const targetDays = resolveTargetDays(linkedDays, currentDay);
       const baseAssignment: MealPlanTemplateAssignment = {
@@ -651,14 +845,48 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
     if (!over || active.id === over.id) return;
     const from = Number(active.id);
     const to = Number(over.id);
-    setAssignments((prev) => arrayMove(prev, from, to));
-    setExtendedAssignments((prev) => arrayMove(prev, from, to));
+    const subject = assignments[from];
+    const reordered = arrayMove(assignments, from, to);
+    const reorderedExt = arrayMove(extendedAssignments, from, to);
+
+    if (masterDay !== null && subject && subject.day_of_week === masterDay) {
+      const previousAssignments = assignments;
+      const previousExtended = extendedAssignments;
+      setAssignments(resyncLinkedDays(reordered, masterDay, linkedDays));
+      setExtendedAssignments(
+        resyncLinkedDays(reorderedExt, masterDay, linkedDays)
+      );
+      notifySynced(linkedDays.length - 1, () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
+      return;
+    }
+
+    setAssignments(reordered);
+    setExtendedAssignments(reorderedExt);
   };
 
   const handleRemoveAssignment = (index: number) => {
-    const matchedIndices = linkedMatchedIndices(assignments, index, linkedDays);
+    const subject = assignments[index];
     const previousAssignments = assignments;
     const previousExtended = extendedAssignments;
+
+    if (masterDay !== null && subject && subject.day_of_week === masterDay) {
+      const removed = assignments.filter((_, i) => i !== index);
+      const removedExt = extendedAssignments.filter((_, i) => i !== index);
+      setAssignments(resyncLinkedDays(removed, masterDay, linkedDays));
+      setExtendedAssignments(
+        resyncLinkedDays(removedExt, masterDay, linkedDays)
+      );
+      notifySynced(linkedDays.length - 1, () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
+      return;
+    }
+
+    const matchedIndices = linkedMatchedIndices(assignments, index, linkedDays);
     setAssignments((prev) => prev.filter((_, i) => !matchedIndices.has(i)));
     setExtendedAssignments((prev) =>
       prev.filter((_, i) => !matchedIndices.has(i))
@@ -862,8 +1090,13 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   return (
     <>
       <Dialog open={true} onOpenChange={onClose}>
-        <DialogContent className="max-w-6xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="max-w-6xl max-h-[80vh] overflow-y-auto pt-0">
+          {/* The scroll container's own top padding never scrolls away (a
+              CSS quirk for overflow+padding), which left a gap above the
+              sticky bar below that scrolled content could show through.
+              Giving the header its own top padding instead makes that
+              spacing ordinary, scrollable content. */}
+          <DialogHeader className="pt-6">
             <DialogTitle>
               {template
                 ? t('mealPlanTemplateForm.editTitle')
@@ -880,9 +1113,11 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
               <DayLinkBar
                 dayNames={daysOfWeek}
                 linkedDays={linkedDays}
-                onChange={setLinkedDays}
+                onChange={handleLinkedDaysChange}
                 summary={linkedDaysSummary}
                 energyText={energyText}
+                fullSyncEnabled={fullSyncEnabled}
+                onFullSyncChange={handleFullSyncChange}
               />
             </div>
             <div className="space-y-2">
@@ -989,51 +1224,78 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                 </Label>
               </RadioGroup>
             </div>
-            <Accordion type="multiple" className="space-y-4">
+            <Accordion
+              type="multiple"
+              className="space-y-4"
+              value={openDays}
+              onValueChange={setOpenDays}
+            >
               {daysOfWeek.map((day, dayIndex) => {
                 const dailyTotals = calculateDailyNutrition(dayIndex);
                 const hasDailyAssignments = extendedAssignments.some(
                   (a) => a.day_of_week === dayIndex
                 );
+                const locked = isDayLocked(dayIndex);
 
                 return (
                   <AccordionItem
                     value={String(dayIndex)}
                     key={dayIndex}
                     className="rounded-lg border px-4"
+                    disabled={locked}
                   >
                     <AccordionTrigger>
-                      <h3 className="text-lg font-semibold">{day}</h3>
-                      {hasDailyAssignments && (
-                        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                          <span className="font-medium">
-                            {energyText(dailyTotals.totalCalories)}
-                          </span>
-                          <span className="text-blue-500">
-                            {t(
-                              'mealPlanTemplateForm.pTotalProteing',
-                              'P: {{totalProtein}}g',
-                              {
-                                totalProtein:
-                                  dailyTotals.totalProtein.toFixed(1),
-                              }
-                            )}
-                          </span>
-                          <span className="text-green-500">
-                            {t(
-                              'mealPlanTemplateForm.cTotalCarbsg',
-                              'C: {{totalCarbs}}g',
-                              { totalCarbs: dailyTotals.totalCarbs.toFixed(1) }
-                            )}
-                          </span>
-                          <span className="text-yellow-500">
-                            {t(
-                              'mealPlanTemplateForm.fTotalFatg',
-                              'F: {{totalFat}}g',
-                              { totalFat: dailyTotals.totalFat.toFixed(1) }
-                            )}
-                          </span>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-lg font-semibold">{day}</h3>
+                        {masterDay === dayIndex && (
+                          <Badge variant="secondary" className="text-xs">
+                            {t('mealPlanTemplateForm.syncSource', 'Source')}
+                          </Badge>
+                        )}
+                      </div>
+                      {locked ? (
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          {t(
+                            'mealPlanTemplateForm.syncedWithDay',
+                            'Synced with {{day}}',
+                            { day: daysOfWeek[masterDay ?? 0] }
+                          )}
                         </div>
+                      ) : (
+                        hasDailyAssignments && (
+                          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                            <span className="font-medium">
+                              {energyText(dailyTotals.totalCalories)}
+                            </span>
+                            <span className="text-blue-500">
+                              {t(
+                                'mealPlanTemplateForm.pTotalProteing',
+                                'P: {{totalProtein}}g',
+                                {
+                                  totalProtein:
+                                    dailyTotals.totalProtein.toFixed(1),
+                                }
+                              )}
+                            </span>
+                            <span className="text-green-500">
+                              {t(
+                                'mealPlanTemplateForm.cTotalCarbsg',
+                                'C: {{totalCarbs}}g',
+                                {
+                                  totalCarbs: dailyTotals.totalCarbs.toFixed(1),
+                                }
+                              )}
+                            </span>
+                            <span className="text-yellow-500">
+                              {t(
+                                'mealPlanTemplateForm.fTotalFatg',
+                                'F: {{totalFat}}g',
+                                { totalFat: dailyTotals.totalFat.toFixed(1) }
+                              )}
+                            </span>
+                          </div>
+                        )
                       )}
                     </AccordionTrigger>
                     <AccordionContent>

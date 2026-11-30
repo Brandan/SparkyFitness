@@ -4987,7 +4987,12 @@
     "updatedOnDays_one": "Updated on {{count}} day",
     "updatedOnDays_other": "Updated on {{count}} days",
     "removedFromDays_one": "Removed from {{count}} day",
-    "removedFromDays_other": "Removed from {{count}} days"
+    "removedFromDays_other": "Removed from {{count}} days",
+    "keepInSyncLabel": "Keep these days in sync",
+    "syncSource": "Source",
+    "syncedWithDay": "Synced with {{day}}",
+    "syncedToDays_one": "Synced to {{count}} day",
+    "syncedToDays_other": "Synced to {{count}} days"
   },
   "workoutPresetForm": {
     "createTitle": "Create New Workout Preset",
