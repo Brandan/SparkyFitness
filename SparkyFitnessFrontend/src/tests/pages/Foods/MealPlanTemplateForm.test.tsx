@@ -136,6 +136,9 @@ describe('MealPlanTemplateForm pictures', () => {
       />
     );
 
+    // Days are collapsed by default; expand Sunday to see its assignments.
+    fireEvent.click(screen.getByText('Sunday'));
+
     expect(await screen.findByRole('img', { name: 'Eggs' })).toHaveAttribute(
       'src',
       '/uploads/foods/eggs.png'
@@ -233,7 +236,12 @@ describe('MealPlanTemplateForm calories', () => {
       />
     );
 
-    expect(await screen.findAllByText('99 kcal')).toHaveLength(2);
+    // Days are collapsed by default; expand Sunday to see its assignments.
+    fireEvent.click(screen.getByText('Sunday'));
+
+    // Once for the collapsed-day trigger's compact total, once for the meal
+    // type's total, and once for the row itself.
+    expect(await screen.findAllByText('99 kcal')).toHaveLength(3);
     expect(screen.queryByText('3 kcal')).not.toBeInTheDocument();
     expect(screen.getByText('1 oz')).toBeInTheDocument();
   });

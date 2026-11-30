@@ -4977,7 +4977,17 @@
     "dayCopied_one": "Copied {{day}} to {{count}} day",
     "dayCopied_other": "Copied {{day}} to {{count}} days",
     "undoCopy": "Undo",
-    "reorder": "Reorder {{name}}"
+    "reorder": "Reorder {{name}}",
+    "linkDaysLabel": "Apply changes to:",
+    "includeDayAria": "Include {{day}}",
+    "linkedDaysNone": "Select a day to see its totals",
+    "linkedDaysAverageLabel": "Per day across {{count}} linked days",
+    "addedToDays_one": "Added to {{count}} day",
+    "addedToDays_other": "Added to {{count}} days",
+    "updatedOnDays_one": "Updated on {{count}} day",
+    "updatedOnDays_other": "Updated on {{count}} days",
+    "removedFromDays_one": "Removed from {{count}} day",
+    "removedFromDays_other": "Removed from {{count}} days"
   },
   "workoutPresetForm": {
     "createTitle": "Create New Workout Preset",

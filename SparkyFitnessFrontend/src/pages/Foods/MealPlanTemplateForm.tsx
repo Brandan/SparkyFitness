@@ -28,6 +28,16 @@ import type { Food, FoodVariant } from '@/types/food';
 import FoodUnitSelector from '@/components/FoodUnitSelector';
 import MealUnitSelector from './MealUnitSelector';
 import CopyDayDialog from './CopyDayDialog';
+import DayLinkBar, {
+  type DailyTotals,
+  type DayLinkBarSummary,
+} from './DayLinkBar';
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from '@/components/ui/accordion';
 import { ToastAction } from '@/components/ui/toast';
 import { copyDayAssignments, countAssignmentsByDay } from '@workspace/shared';
 import { Copy, Edit, X } from 'lucide-react';
@@ -79,6 +89,147 @@ function displayBrand(brand: string | null | undefined): string | null {
   const trimmed = brand?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
 }
+
+// Multi-day linked editing: mirrors an add/edit/remove across several days
+// at once. There is no stable id shared across a row's copies on different
+// days (the server deletes and reinserts the whole assignment list on
+// save), so rows are matched by identity instead.
+
+/** item_type + the linked food/meal id + meal_type (lowercased): identifies
+ * "the same thing" across days for multi-day linked editing. */
+function assignmentIdentityKey(a: MealPlanTemplateAssignment): string {
+  const itemId = a.item_type === 'meal' ? a.meal_id : a.food_id;
+  return `${a.item_type}:${itemId ?? ''}:${a.meal_type.toLowerCase()}`;
+}
+
+/** How many earlier rows (lower array index) in the same day share this
+ * row's identity. Two identical foods in one meal type get ranks 0 and 1.
+ * Rank is positional, not a stable id, so an unlinked edit on one day that
+ * reorders duplicate-identity rows can desync which row a later linked edit
+ * matches on another day — an accepted tradeoff given there is no stable
+ * cross-day row id. */
+function occurrenceRankOf(
+  items: readonly MealPlanTemplateAssignment[],
+  index: number
+): number {
+  const subject = items[index];
+  if (!subject) return 0;
+  let rank = 0;
+  for (let i = 0; i < index; i++) {
+    const other = items[i];
+    if (
+      other &&
+      other.day_of_week === subject.day_of_week &&
+      assignmentIdentityKey(other) === assignmentIdentityKey(subject)
+    ) {
+      rank++;
+    }
+  }
+  return rank;
+}
+
+/** Absolute index of the `occurrenceRank`-th row in `dayOfWeek` whose
+ * identity key is `targetKey`, or -1 when that day has no such row. */
+function findMatchingAssignmentIndex(
+  items: readonly MealPlanTemplateAssignment[],
+  dayOfWeek: number,
+  targetKey: string,
+  occurrenceRank: number
+): number {
+  let seen = 0;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item) continue;
+    if (item.day_of_week !== dayOfWeek) continue;
+    if (assignmentIdentityKey(item) !== targetKey) continue;
+    if (seen === occurrenceRank) return i;
+    seen++;
+  }
+  return -1;
+}
+
+/** Rows that should change together with the row at `sourceIndex`: that row
+ * itself, plus its identity+rank match in every other linked day (see
+ * `resolveTargetDays`). Used by both edit and remove. */
+function linkedMatchedIndices(
+  items: readonly MealPlanTemplateAssignment[],
+  sourceIndex: number,
+  linkedDays: number[]
+): Set<number> {
+  const subject = items[sourceIndex];
+  if (!subject) return new Set<number>([sourceIndex]);
+
+  const targetKey = assignmentIdentityKey(subject);
+  const rank = occurrenceRankOf(items, sourceIndex);
+  const targetDays = resolveTargetDays(linkedDays, subject.day_of_week);
+
+  const matched = new Set<number>([sourceIndex]);
+  for (const day of targetDays) {
+    if (day === subject.day_of_week) continue;
+    const idx = findMatchingAssignmentIndex(items, day, targetKey, rank);
+    if (idx !== -1) matched.add(idx);
+  }
+  return matched;
+}
+
+/** Days an add/edit/remove on `editedDay` should mirror onto. Editing a day
+ * that isn't itself linked never mirrors, regardless of what else is
+ * linked, so narrowing the selection reproduces today's single-day
+ * behavior exactly. */
+function resolveTargetDays(linkedDays: number[], editedDay: number): number[] {
+  return linkedDays.includes(editedDay) && linkedDays.length > 1
+    ? linkedDays
+    : [editedDay];
+}
+
+/** Average per-day totals across `days`. Callers treat an empty `days` as
+ * "nothing to show" rather than a literal zero total. */
+function averageDailyTotals(
+  calcForDay: (day: number) => DailyTotals,
+  days: readonly number[]
+): DailyTotals {
+  if (days.length === 0) {
+    return { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 };
+  }
+  const sums = days.reduce<DailyTotals>(
+    (acc, day) => {
+      const dayTotals = calcForDay(day);
+      return {
+        totalCalories: acc.totalCalories + dayTotals.totalCalories,
+        totalProtein: acc.totalProtein + dayTotals.totalProtein,
+        totalCarbs: acc.totalCarbs + dayTotals.totalCarbs,
+        totalFat: acc.totalFat + dayTotals.totalFat,
+      };
+    },
+    { totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0 }
+  );
+  return {
+    totalCalories: sums.totalCalories / days.length,
+    totalProtein: sums.totalProtein / days.length,
+    totalCarbs: sums.totalCarbs / days.length,
+    totalFat: sums.totalFat / days.length,
+  };
+}
+
+type LinkedDaysToastKey = 'addedToDays' | 'updatedOnDays' | 'removedFromDays';
+
+const LINKED_DAYS_TOAST_DEFAULTS: Record<
+  LinkedDaysToastKey,
+  { one: (count: number) => string; other: (count: number) => string }
+> = {
+  addedToDays: {
+    one: (count) => `Added to ${count} day`,
+    other: (count) => `Added to ${count} days`,
+  },
+  updatedOnDays: {
+    one: (count) => `Updated on ${count} day`,
+    other: (count) => `Updated on ${count} days`,
+  },
+  removedFromDays: {
+    one: (count) => `Removed from ${count} day`,
+    other: (count) => `Removed from ${count} days`,
+  },
+};
 
 interface MealPlanTemplateFormProps {
   template?: MealPlanTemplate;
@@ -132,6 +283,10 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   const [editingAssignmentIndex, setEditingAssignmentIndex] = useState<
     number | null
   >(null);
+  // Which days an add/edit/remove mirrors onto. Default = every day, so
+  // editing behaves like "edit the whole week" until narrowed; this is a
+  // local draft setting, never saved with the plan.
+  const [linkedDays, setLinkedDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
 
   const queryClient = useQueryClient();
   const { data: availableMealTypes = [] } = useMealTypes();
@@ -251,6 +406,33 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
     template?.assignments,
   ]); // Only run when template ID changes
 
+  // Toasts the result of a linked-day mirror, with an Undo that restores the
+  // full previous state. Silent when only one day was actually affected, so
+  // today's single-day behavior is unchanged unless linking is in effect.
+  const notifyLinkedDays = (
+    count: number,
+    key: LinkedDaysToastKey,
+    undo: () => void
+  ) => {
+    if (count <= 1) return;
+    const defaults = LINKED_DAYS_TOAST_DEFAULTS[key];
+    toast({
+      title: t(`mealPlanTemplateForm.${key}`, {
+        count,
+        defaultValue_one: defaults.one(count),
+        defaultValue_other: defaults.other(count),
+      }),
+      action: (
+        <ToastAction
+          altText={t('mealPlanTemplateForm.undoCopy', 'Undo')}
+          onClick={undo}
+        >
+          {t('mealPlanTemplateForm.undoCopy', 'Undo')}
+        </ToastAction>
+      ),
+    });
+  };
+
   const handleAddFood = (day: number, mealType: string) => {
     setEditingAssignmentIndex(null);
     setCurrentDay(day);
@@ -268,42 +450,68 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
     if (editingAssignmentIndex !== null) {
       const assignmentAtIndex = assignments[editingAssignmentIndex];
       if (assignmentAtIndex) {
-        // Update existing assignment
         const updatedAssignment: MealPlanTemplateAssignment = {
           ...assignmentAtIndex,
           quantity,
           unit,
         };
-        const updatedAssignments = [...assignments];
-        updatedAssignments[editingAssignmentIndex] = updatedAssignment;
-        setAssignments(updatedAssignments);
-
-        // Update extended assignments
-        const extendedAssignment =
+        const extendedPatch =
           await fetchNutritionForAssignment(updatedAssignment);
-        const updatedExtended = [...extendedAssignments];
-        updatedExtended[editingAssignmentIndex] = extendedAssignment;
-        setExtendedAssignments(updatedExtended);
 
+        const matchedIndices = linkedMatchedIndices(
+          assignments,
+          editingAssignmentIndex,
+          linkedDays
+        );
+        const previousAssignments = assignments;
+        const previousExtended = extendedAssignments;
+        setAssignments((prev) =>
+          prev.map((a, i) =>
+            matchedIndices.has(i) ? { ...a, quantity, unit } : a
+          )
+        );
+        setExtendedAssignments((prev) =>
+          prev.map((a, i) =>
+            matchedIndices.has(i)
+              ? { ...extendedPatch, day_of_week: a.day_of_week }
+              : a
+          )
+        );
         setEditingAssignmentIndex(null);
+
+        notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
+          setAssignments(previousAssignments);
+          setExtendedAssignments(previousExtended);
+        });
       }
     } else {
-      // Add new assignment
-      const newAssignment: MealPlanTemplateAssignment = {
+      const targetDays = resolveTargetDays(linkedDays, currentDay);
+      const baseAssignment: MealPlanTemplateAssignment = {
         item_type: 'meal',
         day_of_week: currentDay,
         meal_type: currentMealType,
         meal_id: meal.id,
         meal_name: meal.name,
-        quantity: quantity,
-        unit: unit,
+        quantity,
+        unit,
       };
-      setAssignments((prev) => [...prev, newAssignment]);
+      const baseExtended = await fetchNutritionForAssignment(baseAssignment);
 
-      // Fetch and add to extended assignments
-      const extendedAssignment =
-        await fetchNutritionForAssignment(newAssignment);
-      setExtendedAssignments((prev) => [...prev, extendedAssignment]);
+      const previousAssignments = assignments;
+      const previousExtended = extendedAssignments;
+      setAssignments((prev) => [
+        ...prev,
+        ...targetDays.map((day) => ({ ...baseAssignment, day_of_week: day })),
+      ]);
+      setExtendedAssignments((prev) => [
+        ...prev,
+        ...targetDays.map((day) => ({ ...baseExtended, day_of_week: day })),
+      ]);
+
+      notifyLinkedDays(targetDays.length, 'addedToDays', () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
     }
 
     setIsMealUnitSelectorOpen(false);
@@ -337,7 +545,6 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
 
     if (editingAssignmentIndex !== null) {
       const assignmentAtIndex = assignments[editingAssignmentIndex];
-      // Update existing assignment
       if (assignmentAtIndex) {
         const updatedAssignment: MealPlanTemplateAssignment = {
           ...assignmentAtIndex,
@@ -345,12 +552,7 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
           unit,
           variant_id: selectedVariant.id,
         };
-        const updatedAssignments = [...assignments];
-        updatedAssignments[editingAssignmentIndex] = updatedAssignment;
-        setAssignments(updatedAssignments);
-
-        // Update extended assignments with nutrition data
-        const extendedAssignment: ExtendedAssignment = {
+        const extendedPatch: ExtendedAssignment = {
           ...updatedAssignment,
           calories: selectedVariant.calories,
           protein: selectedVariant.protein,
@@ -361,29 +563,49 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
           images: usableFoodImages(food.images),
           brand: displayBrand(food.brand),
         };
-        const updatedExtended = [...extendedAssignments];
-        updatedExtended[editingAssignmentIndex] = extendedAssignment;
-        setExtendedAssignments(updatedExtended);
 
+        const matchedIndices = linkedMatchedIndices(
+          assignments,
+          editingAssignmentIndex,
+          linkedDays
+        );
+        const previousAssignments = assignments;
+        const previousExtended = extendedAssignments;
+        setAssignments((prev) =>
+          prev.map((a, i) =>
+            matchedIndices.has(i)
+              ? { ...a, quantity, unit, variant_id: selectedVariant.id }
+              : a
+          )
+        );
+        setExtendedAssignments((prev) =>
+          prev.map((a, i) =>
+            matchedIndices.has(i)
+              ? { ...extendedPatch, day_of_week: a.day_of_week }
+              : a
+          )
+        );
         setEditingAssignmentIndex(null);
+
+        notifyLinkedDays(matchedIndices.size, 'updatedOnDays', () => {
+          setAssignments(previousAssignments);
+          setExtendedAssignments(previousExtended);
+        });
       }
     } else {
-      // Add new assignment
-      const newAssignment: MealPlanTemplateAssignment = {
+      const targetDays = resolveTargetDays(linkedDays, currentDay);
+      const baseAssignment: MealPlanTemplateAssignment = {
         item_type: 'food',
         day_of_week: currentDay,
         meal_type: currentMealType,
         food_id: food.id,
         food_name: food.name,
         variant_id: selectedVariant.id,
-        quantity: quantity,
-        unit: unit,
+        quantity,
+        unit,
       };
-      setAssignments((prev) => [...prev, newAssignment]);
-
-      // Add to extended assignments with nutrition data
-      const extendedAssignment: ExtendedAssignment = {
-        ...newAssignment,
+      const baseExtended: ExtendedAssignment = {
+        ...baseAssignment,
         calories: selectedVariant.calories,
         protein: selectedVariant.protein,
         carbs: selectedVariant.carbs,
@@ -393,7 +615,22 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
         images: usableFoodImages(food.images),
         brand: displayBrand(food.brand),
       };
-      setExtendedAssignments((prev) => [...prev, extendedAssignment]);
+
+      const previousAssignments = assignments;
+      const previousExtended = extendedAssignments;
+      setAssignments((prev) => [
+        ...prev,
+        ...targetDays.map((day) => ({ ...baseAssignment, day_of_week: day })),
+      ]);
+      setExtendedAssignments((prev) => [
+        ...prev,
+        ...targetDays.map((day) => ({ ...baseExtended, day_of_week: day })),
+      ]);
+
+      notifyLinkedDays(targetDays.length, 'addedToDays', () => {
+        setAssignments(previousAssignments);
+        setExtendedAssignments(previousExtended);
+      });
     }
 
     setIsFoodUnitSelectorOpen(false);
@@ -419,8 +656,18 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   };
 
   const handleRemoveAssignment = (index: number) => {
-    setAssignments((prev) => prev.filter((_, i) => i !== index));
-    setExtendedAssignments((prev) => prev.filter((_, i) => i !== index));
+    const matchedIndices = linkedMatchedIndices(assignments, index, linkedDays);
+    const previousAssignments = assignments;
+    const previousExtended = extendedAssignments;
+    setAssignments((prev) => prev.filter((_, i) => !matchedIndices.has(i)));
+    setExtendedAssignments((prev) =>
+      prev.filter((_, i) => !matchedIndices.has(i))
+    );
+
+    notifyLinkedDays(matchedIndices.size, 'removedFromDays', () => {
+      setAssignments(previousAssignments);
+      setExtendedAssignments(previousExtended);
+    });
   };
 
   const handleCopyDay = (toDays: number[]) => {
@@ -491,7 +738,10 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   };
 
   // Calculate nutrition totals for a specific meal type on a specific day
-  const calculateMealTypeNutrition = (dayIndex: number, mealType: string) => {
+  const calculateMealTypeNutrition = (
+    dayIndex: number,
+    mealType: string
+  ): DailyTotals => {
     const relevantAssignments = extendedAssignments.filter(
       (a) =>
         a.day_of_week === dayIndex &&
@@ -518,7 +768,7 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   };
 
   // Calculate total nutrition for an entire day
-  const calculateDailyNutrition = (dayIndex: number) => {
+  const calculateDailyNutrition = (dayIndex: number): DailyTotals => {
     const relevantAssignments = extendedAssignments.filter(
       (a) => a.day_of_week === dayIndex
     );
@@ -593,6 +843,22 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
           t('common.snacks', 'snacks'),
         ];
 
+  const soleLinkedDay = linkedDays.length === 1 ? linkedDays[0] : undefined;
+  const linkedDaysSummary: DayLinkBarSummary =
+    soleLinkedDay !== undefined
+      ? {
+          mode: 'single',
+          dayLabel: daysOfWeek[soleLinkedDay],
+          totals: calculateDailyNutrition(soleLinkedDay),
+        }
+      : linkedDays.length > 1
+        ? {
+            mode: 'average',
+            count: linkedDays.length,
+            totals: averageDailyTotals(calculateDailyNutrition, linkedDays),
+          }
+        : { mode: 'none' };
+
   return (
     <>
       <Dialog open={true} onOpenChange={onClose}>
@@ -610,6 +876,15 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <div className="sticky top-0 z-10 -mx-6 border-b bg-background px-6 py-2">
+              <DayLinkBar
+                dayNames={daysOfWeek}
+                linkedDays={linkedDays}
+                onChange={setLinkedDays}
+                summary={linkedDaysSummary}
+                energyText={energyText}
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="planName">
                 {t('mealPlanTemplateForm.planNameLabel')}
@@ -714,7 +989,7 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                 </Label>
               </RadioGroup>
             </div>
-            <div className="space-y-4">
+            <Accordion type="multiple" className="space-y-4">
               {daysOfWeek.map((day, dayIndex) => {
                 const dailyTotals = calculateDailyNutrition(dayIndex);
                 const hasDailyAssignments = extendedAssignments.some(
@@ -722,292 +997,15 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                 );
 
                 return (
-                  <div key={dayIndex}>
-                    <div className="flex items-center justify-between gap-2">
+                  <AccordionItem
+                    value={String(dayIndex)}
+                    key={dayIndex}
+                    className="rounded-lg border px-4"
+                  >
+                    <AccordionTrigger>
                       <h3 className="text-lg font-semibold">{day}</h3>
                       {hasDailyAssignments && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11"
-                          disabled={
-                            extendedAssignments.length !== assignments.length
-                          }
-                          onClick={() => setCopySourceDay(dayIndex)}
-                          aria-label={t(
-                            'mealPlanTemplateForm.copyDayNamed',
-                            'Copy to… ({{day}})',
-                            { day }
-                          )}
-                        >
-                          <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
-                          {extendedAssignments.length !== assignments.length
-                            ? t('common.loading', 'Loading…')
-                            : t('mealPlanTemplateForm.copyDay', 'Copy to…')}
-                        </Button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      {mealTypes.map((mealType) => {
-                        const mealTypeTotals = calculateMealTypeNutrition(
-                          dayIndex,
-                          mealType
-                        );
-                        const assignmentsForMealType =
-                          extendedAssignments.filter(
-                            (a) =>
-                              a.day_of_week === dayIndex &&
-                              a.meal_type.toLowerCase() ===
-                                mealType.toLowerCase()
-                          );
-
-                        return (
-                          <div key={mealType} className="p-4 border rounded-lg">
-                            <h4 className="font-semibold capitalize">
-                              {mealType}
-                            </h4>
-                            <DndContext
-                              sensors={reorderSensors}
-                              collisionDetection={closestCenter}
-                              onDragEnd={handleReorder}
-                            >
-                              <SortableContext
-                                items={assignmentsForMealType.map(
-                                  (assignment) =>
-                                    String(
-                                      extendedAssignments.indexOf(assignment)
-                                    )
-                                )}
-                                strategy={verticalListSortingStrategy}
-                              >
-                                <div className="space-y-2 mt-2">
-                                  {assignmentsForMealType.map((assignment) => {
-                                    const actualIndex =
-                                      extendedAssignments.indexOf(assignment);
-                                    const itemName =
-                                      assignment.item_type === 'meal'
-                                        ? assignment.meal_name
-                                        : assignment.food_name;
-                                    const { calories, protein, carbs, fat } =
-                                      scaleAssignmentNutrition(assignment);
-                                    const images = usableFoodImages(
-                                      assignment.images
-                                    );
-                                    const image = images[0] ?? null;
-
-                                    return (
-                                      <SortableRow
-                                        key={actualIndex}
-                                        id={String(actualIndex)}
-                                        handleLabel={t(
-                                          'mealPlanTemplateForm.reorder',
-                                          'Reorder {{name}}',
-                                          { name: itemName ?? '' }
-                                        )}
-                                        // Nutrition still loading: the two lists
-                                        // are not aligned yet.
-                                        disabled={
-                                          extendedAssignments.length !==
-                                          assignments.length
-                                        }
-                                      >
-                                        {(handle) => (
-                                          <div className="flex items-start gap-3 rounded-md border bg-gray-50 p-3 dark:bg-gray-800">
-                                            {image && (
-                                              <button
-                                                type="button"
-                                                className="flex-shrink-0 self-center rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
-                                                onClick={() =>
-                                                  openLightbox(
-                                                    images,
-                                                    0,
-                                                    itemName ?? undefined
-                                                  )
-                                                }
-                                                aria-label={t(
-                                                  'food.viewImages',
-                                                  'View images'
-                                                )}
-                                              >
-                                                <img
-                                                  src={image}
-                                                  alt={itemName ?? ''}
-                                                  className="h-16 w-16 rounded-md object-cover"
-                                                  loading="lazy"
-                                                  onError={(e) => {
-                                                    const button =
-                                                      e.currentTarget
-                                                        .parentElement;
-                                                    if (button) {
-                                                      button.style.display =
-                                                        'none';
-                                                    }
-                                                  }}
-                                                />
-                                              </button>
-                                            )}
-                                            <div className="min-w-0 flex-1 space-y-2">
-                                              <div className="flex items-start justify-between gap-2">
-                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                                  <span className="font-medium">
-                                                    {itemName}
-                                                  </span>
-                                                  {assignment.brand ? (
-                                                    <Badge
-                                                      variant="secondary"
-                                                      className="text-xs"
-                                                    >
-                                                      {assignment.brand}
-                                                    </Badge>
-                                                  ) : null}
-                                                </div>
-                                                <div className="flex shrink-0 items-center gap-1">
-                                                  <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-11 w-11"
-                                                    onClick={() =>
-                                                      handleEditAssignment(
-                                                        actualIndex
-                                                      )
-                                                    }
-                                                    title={t(
-                                                      'mealPlanTemplateForm.editQuantity',
-                                                      'Edit quantity'
-                                                    )}
-                                                    aria-label={t(
-                                                      'mealPlanTemplateForm.editQuantity',
-                                                      'Edit quantity'
-                                                    )}
-                                                  >
-                                                    <Edit className="h-4 w-4" />
-                                                  </Button>
-                                                  <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-11 w-11"
-                                                    onClick={() =>
-                                                      handleRemoveAssignment(
-                                                        actualIndex
-                                                      )
-                                                    }
-                                                    title={t(
-                                                      'mealPlanTemplateForm.remove',
-                                                      'Remove'
-                                                    )}
-                                                    aria-label={t(
-                                                      'mealPlanTemplateForm.remove',
-                                                      'Remove'
-                                                    )}
-                                                  >
-                                                    <X className="h-4 w-4" />
-                                                  </Button>
-                                                  {assignmentsForMealType.length >
-                                                    1 && (
-                                                    <span className="ml-1 inline-flex">
-                                                      {handle}
-                                                    </span>
-                                                  )}
-                                                </div>
-                                              </div>
-                                              <div className="flex flex-col sm:flex-row justify-between text-sm text-muted-foreground">
-                                                <div>
-                                                  {assignment.quantity || 1}{' '}
-                                                  {assignment.unit ||
-                                                    t(
-                                                      'mealPlanTemplateForm.serving',
-                                                      'serving'
-                                                    )}
-                                                </div>
-                                                <div className="flex space-x-3 mt-1 sm:mt-0">
-                                                  <span>
-                                                    {energyText(calories)}
-                                                  </span>
-                                                  <span className="text-blue-500">
-                                                    {t(
-                                                      'mealPlanTemplateForm.pProteing',
-                                                      'P: {{protein}}g',
-                                                      {
-                                                        protein:
-                                                          protein.toFixed(1),
-                                                      }
-                                                    )}
-                                                  </span>
-                                                  <span className="text-green-500">
-                                                    {t(
-                                                      'mealPlanTemplateForm.cCarbsg',
-                                                      'C: {{carbs}}g',
-                                                      {
-                                                        carbs: carbs.toFixed(1),
-                                                      }
-                                                    )}
-                                                  </span>
-                                                  <span className="text-yellow-500">
-                                                    {t(
-                                                      'mealPlanTemplateForm.fFatg',
-                                                      'F: {{fat}}g',
-                                                      { fat: fat.toFixed(1) }
-                                                    )}
-                                                  </span>
-                                                </div>
-                                              </div>
-                                            </div>
-                                          </div>
-                                        )}
-                                      </SortableRow>
-                                    );
-                                  })}
-                                </div>
-                              </SortableContext>
-                            </DndContext>
-                            {assignmentsForMealType.length > 0 && (
-                              <div className="text-xs text-muted-foreground mt-2 p-2 bg-muted rounded">
-                                <Trans
-                                  i18nKey="mealPlanTemplateForm.totalEnergyPGC"
-                                  defaults={
-                                    '<strong>Total:</strong> {{totalCalories}} | P: {{totalProtein}}g | C: {{totalCarbs}}g | F: {{totalFat}}g'
-                                  }
-                                  values={{
-                                    totalCalories: energyText(
-                                      mealTypeTotals.totalCalories
-                                    ),
-                                    totalProtein:
-                                      mealTypeTotals.totalProtein.toFixed(1),
-                                    totalCarbs:
-                                      mealTypeTotals.totalCarbs.toFixed(1),
-                                    totalFat:
-                                      mealTypeTotals.totalFat.toFixed(1),
-                                  }}
-                                  components={{ strong: <strong /> }}
-                                />
-                              </div>
-                            )}
-                            <div className="flex space-x-2 mt-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  handleAddFood(dayIndex, mealType)
-                                }
-                              >
-                                {t('mealPlanTemplateForm.addFoodOrMealButton')}
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {hasDailyAssignments && (
-                      <div className="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20">
-                        <h4 className="font-semibold text-sm mb-2">
-                          {t('mealPlanTemplateForm.dailyTotal', {
-                            day,
-                            defaultValue: `Daily Total for ${day}`,
-                          })}
-                        </h4>
-                        <div className="text-sm space-x-4">
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                           <span className="font-medium">
                             {energyText(dailyTotals.totalCalories)}
                           </span>
@@ -1036,12 +1034,349 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                             )}
                           </span>
                         </div>
+                      )}
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      {hasDailyAssignments && (
+                        <div className="flex justify-end mb-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11"
+                            disabled={
+                              extendedAssignments.length !== assignments.length
+                            }
+                            onClick={() => setCopySourceDay(dayIndex)}
+                            aria-label={t(
+                              'mealPlanTemplateForm.copyDayNamed',
+                              'Copy to… ({{day}})',
+                              { day }
+                            )}
+                          >
+                            <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
+                            {extendedAssignments.length !== assignments.length
+                              ? t('common.loading', 'Loading…')
+                              : t('mealPlanTemplateForm.copyDay', 'Copy to…')}
+                          </Button>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-4">
+                        {mealTypes.map((mealType) => {
+                          const mealTypeTotals = calculateMealTypeNutrition(
+                            dayIndex,
+                            mealType
+                          );
+                          const assignmentsForMealType =
+                            extendedAssignments.filter(
+                              (a) =>
+                                a.day_of_week === dayIndex &&
+                                a.meal_type.toLowerCase() ===
+                                  mealType.toLowerCase()
+                            );
+
+                          return (
+                            <div
+                              key={mealType}
+                              className="p-4 border rounded-lg"
+                            >
+                              <h4 className="font-semibold capitalize">
+                                {mealType}
+                              </h4>
+                              <DndContext
+                                sensors={reorderSensors}
+                                collisionDetection={closestCenter}
+                                onDragEnd={handleReorder}
+                              >
+                                <SortableContext
+                                  items={assignmentsForMealType.map(
+                                    (assignment) =>
+                                      String(
+                                        extendedAssignments.indexOf(assignment)
+                                      )
+                                  )}
+                                  strategy={verticalListSortingStrategy}
+                                >
+                                  <div className="space-y-2 mt-2">
+                                    {assignmentsForMealType.map(
+                                      (assignment) => {
+                                        const actualIndex =
+                                          extendedAssignments.indexOf(
+                                            assignment
+                                          );
+                                        const itemName =
+                                          assignment.item_type === 'meal'
+                                            ? assignment.meal_name
+                                            : assignment.food_name;
+                                        const {
+                                          calories,
+                                          protein,
+                                          carbs,
+                                          fat,
+                                        } =
+                                          scaleAssignmentNutrition(assignment);
+                                        const images = usableFoodImages(
+                                          assignment.images
+                                        );
+                                        const image = images[0] ?? null;
+
+                                        return (
+                                          <SortableRow
+                                            key={actualIndex}
+                                            id={String(actualIndex)}
+                                            handleLabel={t(
+                                              'mealPlanTemplateForm.reorder',
+                                              'Reorder {{name}}',
+                                              { name: itemName ?? '' }
+                                            )}
+                                            // Nutrition still loading: the two lists
+                                            // are not aligned yet.
+                                            disabled={
+                                              extendedAssignments.length !==
+                                              assignments.length
+                                            }
+                                          >
+                                            {(handle) => (
+                                              <div className="flex items-start gap-3 rounded-md border bg-gray-50 p-3 dark:bg-gray-800">
+                                                {image && (
+                                                  <button
+                                                    type="button"
+                                                    className="flex-shrink-0 self-center rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
+                                                    onClick={() =>
+                                                      openLightbox(
+                                                        images,
+                                                        0,
+                                                        itemName ?? undefined
+                                                      )
+                                                    }
+                                                    aria-label={t(
+                                                      'food.viewImages',
+                                                      'View images'
+                                                    )}
+                                                  >
+                                                    <img
+                                                      src={image}
+                                                      alt={itemName ?? ''}
+                                                      className="h-16 w-16 rounded-md object-cover"
+                                                      loading="lazy"
+                                                      onError={(e) => {
+                                                        const button =
+                                                          e.currentTarget
+                                                            .parentElement;
+                                                        if (button) {
+                                                          button.style.display =
+                                                            'none';
+                                                        }
+                                                      }}
+                                                    />
+                                                  </button>
+                                                )}
+                                                <div className="min-w-0 flex-1 space-y-2">
+                                                  <div className="flex items-start justify-between gap-2">
+                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                      <span className="font-medium">
+                                                        {itemName}
+                                                      </span>
+                                                      {assignment.brand ? (
+                                                        <Badge
+                                                          variant="secondary"
+                                                          className="text-xs"
+                                                        >
+                                                          {assignment.brand}
+                                                        </Badge>
+                                                      ) : null}
+                                                    </div>
+                                                    <div className="flex shrink-0 items-center gap-1">
+                                                      <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-11 w-11"
+                                                        onClick={() =>
+                                                          handleEditAssignment(
+                                                            actualIndex
+                                                          )
+                                                        }
+                                                        title={t(
+                                                          'mealPlanTemplateForm.editQuantity',
+                                                          'Edit quantity'
+                                                        )}
+                                                        aria-label={t(
+                                                          'mealPlanTemplateForm.editQuantity',
+                                                          'Edit quantity'
+                                                        )}
+                                                      >
+                                                        <Edit className="h-4 w-4" />
+                                                      </Button>
+                                                      <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-11 w-11"
+                                                        onClick={() =>
+                                                          handleRemoveAssignment(
+                                                            actualIndex
+                                                          )
+                                                        }
+                                                        title={t(
+                                                          'mealPlanTemplateForm.remove',
+                                                          'Remove'
+                                                        )}
+                                                        aria-label={t(
+                                                          'mealPlanTemplateForm.remove',
+                                                          'Remove'
+                                                        )}
+                                                      >
+                                                        <X className="h-4 w-4" />
+                                                      </Button>
+                                                      {assignmentsForMealType.length >
+                                                        1 && (
+                                                        <span className="ml-1 inline-flex">
+                                                          {handle}
+                                                        </span>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                  <div className="flex flex-col sm:flex-row justify-between text-sm text-muted-foreground">
+                                                    <div>
+                                                      {assignment.quantity || 1}{' '}
+                                                      {assignment.unit ||
+                                                        t(
+                                                          'mealPlanTemplateForm.serving',
+                                                          'serving'
+                                                        )}
+                                                    </div>
+                                                    <div className="flex space-x-3 mt-1 sm:mt-0">
+                                                      <span>
+                                                        {energyText(calories)}
+                                                      </span>
+                                                      <span className="text-blue-500">
+                                                        {t(
+                                                          'mealPlanTemplateForm.pProteing',
+                                                          'P: {{protein}}g',
+                                                          {
+                                                            protein:
+                                                              protein.toFixed(
+                                                                1
+                                                              ),
+                                                          }
+                                                        )}
+                                                      </span>
+                                                      <span className="text-green-500">
+                                                        {t(
+                                                          'mealPlanTemplateForm.cCarbsg',
+                                                          'C: {{carbs}}g',
+                                                          {
+                                                            carbs:
+                                                              carbs.toFixed(1),
+                                                          }
+                                                        )}
+                                                      </span>
+                                                      <span className="text-yellow-500">
+                                                        {t(
+                                                          'mealPlanTemplateForm.fFatg',
+                                                          'F: {{fat}}g',
+                                                          {
+                                                            fat: fat.toFixed(1),
+                                                          }
+                                                        )}
+                                                      </span>
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            )}
+                                          </SortableRow>
+                                        );
+                                      }
+                                    )}
+                                  </div>
+                                </SortableContext>
+                              </DndContext>
+                              {assignmentsForMealType.length > 0 && (
+                                <div className="text-xs text-muted-foreground mt-2 p-2 bg-muted rounded">
+                                  <Trans
+                                    i18nKey="mealPlanTemplateForm.totalEnergyPGC"
+                                    defaults={
+                                      '<strong>Total:</strong> {{totalCalories}} | P: {{totalProtein}}g | C: {{totalCarbs}}g | F: {{totalFat}}g'
+                                    }
+                                    values={{
+                                      totalCalories: energyText(
+                                        mealTypeTotals.totalCalories
+                                      ),
+                                      totalProtein:
+                                        mealTypeTotals.totalProtein.toFixed(1),
+                                      totalCarbs:
+                                        mealTypeTotals.totalCarbs.toFixed(1),
+                                      totalFat:
+                                        mealTypeTotals.totalFat.toFixed(1),
+                                    }}
+                                    components={{ strong: <strong /> }}
+                                  />
+                                </div>
+                              )}
+                              <div className="flex space-x-2 mt-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    handleAddFood(dayIndex, mealType)
+                                  }
+                                >
+                                  {t(
+                                    'mealPlanTemplateForm.addFoodOrMealButton'
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    )}
-                  </div>
+                      {hasDailyAssignments && (
+                        <div className="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/20">
+                          <h4 className="font-semibold text-sm mb-2">
+                            {t('mealPlanTemplateForm.dailyTotal', {
+                              day,
+                              defaultValue: `Daily Total for ${day}`,
+                            })}
+                          </h4>
+                          <div className="text-sm space-x-4">
+                            <span className="font-medium">
+                              {energyText(dailyTotals.totalCalories)}
+                            </span>
+                            <span className="text-blue-500">
+                              {t(
+                                'mealPlanTemplateForm.pTotalProteing',
+                                'P: {{totalProtein}}g',
+                                {
+                                  totalProtein:
+                                    dailyTotals.totalProtein.toFixed(1),
+                                }
+                              )}
+                            </span>
+                            <span className="text-green-500">
+                              {t(
+                                'mealPlanTemplateForm.cTotalCarbsg',
+                                'C: {{totalCarbs}}g',
+                                {
+                                  totalCarbs: dailyTotals.totalCarbs.toFixed(1),
+                                }
+                              )}
+                            </span>
+                            <span className="text-yellow-500">
+                              {t(
+                                'mealPlanTemplateForm.fTotalFatg',
+                                'F: {{totalFat}}g',
+                                { totalFat: dailyTotals.totalFat.toFixed(1) }
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
                 );
               })}
-            </div>
+            </Accordion>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={onClose}>
