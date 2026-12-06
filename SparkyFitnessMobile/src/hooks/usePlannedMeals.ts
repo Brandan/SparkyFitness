@@ -1,16 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  PlannedItemChanges,
   PlannedMealActionBody,
-  UpdatePlannedFoodBody,
+  PlannedMealItem,
 } from '@workspace/shared';
 import {
   addPlannedMeal,
   createPlannedFood,
+  editPlanItem,
   updatePlannedFood,
   fetchPlannedMeals,
   restorePlannedMeal,
   skipPlannedMeal,
 } from '../services/api/plannedMealsApi';
+import { setMealOrder } from '../services/api/mealOrderApi';
 import { invalidateFoodCache } from './invalidateFoodCache';
 import { plannedMealsQueryKey, plannedMealsRootQueryKey } from './queryKeys';
 
@@ -50,19 +53,38 @@ function usePlannedMealMutations(date: string) {
     onSuccess: refresh,
   });
 
-  const update = useMutation({
-    mutationFn: ({ id, ...body }: UpdatePlannedFoodBody & { id: string }) =>
-      updatePlannedFood(id, body),
-    onSuccess: refresh,
+  // A one-off changes in place; a meal plan's item becomes a one-off copy for
+  // this day only, and the plan stays as it is.
+  const edit = useMutation({
+    mutationFn: ({
+      item,
+      changes,
+    }: {
+      item: PlannedMealItem;
+      changes: PlannedItemChanges;
+    }) =>
+      item.template_id === null
+        ? updatePlannedFood(item.item_key, changes)
+        : editPlanItem({
+            template_id: item.template_id,
+            date,
+            item_key: item.item_key,
+            changes,
+          }),
+    onSuccess: (_item, { changes }) => {
+      refresh();
+      // A move to another day changes that day's lists too.
+      if (changes.date) invalidateFoodCache(queryClient, changes.date);
+    },
   });
 
   return {
-    updatePlannedFoodAsync: update.mutateAsync,
+    editPlannedItemAsync: edit.mutateAsync,
     addPlannedMealAsync: add.mutateAsync,
     skipPlannedMealAsync: skip.mutateAsync,
     restorePlannedMealAsync: restore.mutateAsync,
     isPending:
-      add.isPending || skip.isPending || restore.isPending || update.isPending,
+      add.isPending || skip.isPending || restore.isPending || edit.isPending,
   };
 }
 
@@ -80,4 +102,18 @@ function useCreatePlannedFood() {
   });
 }
 
-export { usePlannedMealMutations, useCreatePlannedFood };
+/** Stores the order of one diary meal, logged and planned rows together. */
+function useSetMealOrder(date: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: setMealOrder,
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: plannedMealsRootQueryKey,
+      });
+      invalidateFoodCache(queryClient, date);
+    },
+  });
+}
+
+export { usePlannedMealMutations, useCreatePlannedFood, useSetMealOrder };

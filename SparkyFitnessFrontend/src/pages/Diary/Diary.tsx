@@ -568,6 +568,7 @@ const Diary = () => {
             plannedItems={(plannedMeals ?? []).filter(
               (item) => item.meal_type_id === mealTypeObj.id
             )}
+            mealTypeId={mealTypeObj.id}
             shouldOpenFoodSearch={
               openFoodSearchForMealType?.toLowerCase() ===
               mealTypeObj.name.toLowerCase()

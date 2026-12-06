@@ -40,6 +40,9 @@ export interface FoodEntryMeal {
   meal_type_id: string | null;
   entry_date: string;
   entry_time?: string | null;
+  /** Place in the meal's stored order; null when it has none. */
+  sort_order?: number | null;
+  created_at?: string | null;
   name: string;
   description: string | null;
   /** Per-occurrence markdown note; independent of the template's notes. */

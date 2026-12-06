@@ -18,9 +18,9 @@ import {
   goalModeFromPrimaryGoal,
   calculateAge,
   type CalorieSafetyFloorMode,
+  sortMealRows,
 } from '@workspace/shared';
 import { getMealPercentage } from './goals';
-import { sortDiaryEntries } from './diaryReorder';
 import { ExpandedGoals } from '@/types/goals';
 
 // Utility functions for nutrition calculations
@@ -608,11 +608,11 @@ export const getMealData = (
       ? foodEntryMeals.filter((meal) => meal.meal_type === mealType)
       : [];
 
-  // One list in diary order, so a 7:00 logged meal sits above a 9:00 food.
-  const combinedEntries: (FoodEntry | FoodEntryMeal)[] = sortDiaryEntries([
-    ...entries,
-    ...meals,
-  ]);
+  // One list in diary order (stored place, then time), foods and meals merged.
+  const combinedEntries: (FoodEntry | FoodEntryMeal)[] = sortMealRows(
+    [...entries, ...meals],
+    (entry) => entry
+  );
 
   const percentage = getMealPercentage(mealType, goals);
 

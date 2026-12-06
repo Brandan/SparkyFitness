@@ -2,7 +2,62 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import Toast from 'react-native-toast-message';
 import { emptyPlannedNutrition, type PlannedMealItem } from '@workspace/shared';
-import PlannedMealRows from '../../src/components/PlannedMealRows';
+import {
+  PlannedAddAllButton,
+  PlannedMealRow,
+} from '../../src/components/PlannedMealRows';
+
+// The rows as a meal card lays them out, with Add all under them.
+const PlannedMealRows = ({
+  items,
+  date,
+}: {
+  items: PlannedMealItem[];
+  date: string;
+}) =>
+  items.length === 0 ? null : (
+    <>
+      {items.map((planned) => (
+        <PlannedMealRow key={planned.item_key} item={planned} date={date} />
+      ))}
+      <PlannedAddAllButton items={items} date={date} />
+    </>
+  );
+
+jest.mock('../../src/hooks/useMealTypes', () => ({
+  useMealTypes: () => ({
+    mealTypes: [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        name: 'breakfast',
+        user_id: null,
+      },
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        name: 'lunch',
+        user_id: null,
+      },
+    ],
+  }),
+}));
+
+jest.mock('../../src/hooks/useFoodVariants', () => ({
+  useFoodVariants: () => ({ variants: [] }),
+}));
+
+jest.mock('../../src/hooks/usePreferences', () => ({
+  usePreferences: () => ({ preferences: { time_format: 'HH:mm' } }),
+}));
+
+jest.mock('../../src/components/CalendarSheet', () => {
+  const ReactActual = require('react');
+  return { __esModule: true, default: ReactActual.forwardRef(() => null) };
+});
+
+jest.mock('../../src/components/TimeSheet', () => {
+  const ReactActual = require('react');
+  return { __esModule: true, default: ReactActual.forwardRef(() => null) };
+});
 
 jest.mock('react-native-toast-message', () => ({
   __esModule: true,
@@ -19,13 +74,13 @@ jest.mock('../../src/components/FoodImageSourceProvider', () => ({
 const mockAdd = jest.fn();
 const mockSkip = jest.fn();
 const mockRestore = jest.fn();
-const mockUpdate = jest.fn();
+const mockEdit = jest.fn();
 jest.mock('../../src/hooks/usePlannedMeals', () => ({
   usePlannedMealMutations: () => ({
     addPlannedMealAsync: mockAdd,
     skipPlannedMealAsync: mockSkip,
     restorePlannedMealAsync: mockRestore,
-    updatePlannedFoodAsync: mockUpdate,
+    editPlannedItemAsync: mockEdit,
     isPending: false,
   }),
 }));
@@ -299,15 +354,41 @@ describe('PlannedMealRows', () => {
         <PlannedMealRows items={[oneOff]} date="2026-10-24" />
       );
       expect(getByText('Planned · One-off')).toBeTruthy();
-      expect(getByLabelText('Change amount of Birthday cake')).toBeTruthy();
+      expect(getByLabelText('Edit Birthday cake')).toBeTruthy();
     });
 
-    it('offers no label or Change for a plan item', () => {
-      const { queryByText } = render(
+    it('shows the planned time beside the label', () => {
+      const { getByText } = render(
+        <PlannedMealRows
+          items={[{ ...oneOff, entry_time: '07:30' }]}
+          date="2026-10-24"
+        />
+      );
+      expect(getByText('Planned · One-off · 07:30')).toBeTruthy();
+    });
+
+    it('offers no one-off label for a plan item, but can edit it', () => {
+      const { queryByText, getByLabelText } = render(
         <PlannedMealRows items={[item]} date="2026-10-24" />
       );
       expect(queryByText(/One-off/)).toBeNull();
-      expect(queryByText('Change')).toBeNull();
+      expect(getByLabelText('Edit Eggs and sausage')).toBeTruthy();
+    });
+
+    it('moves an item to another meal', async () => {
+      mockEdit.mockResolvedValue({ ...oneOff });
+      const { getByLabelText, getByText } = render(
+        <PlannedMealRows items={[oneOff]} date="2026-10-24" />
+      );
+      fireEvent.press(getByLabelText('Edit Birthday cake'));
+      fireEvent.press(getByText('Lunch'));
+      fireEvent.press(getByText('Save'));
+      await waitFor(() =>
+        expect(mockEdit).toHaveBeenCalledWith({
+          item: oneOff,
+          changes: { meal_type_id: '77777777-7777-4777-8777-777777777777' },
+        })
+      );
     });
 
     it('adds it with a null template id', async () => {
@@ -330,20 +411,17 @@ describe('PlannedMealRows', () => {
     });
 
     it('saves a new amount', async () => {
-      mockUpdate.mockResolvedValue({ ...oneOff, quantity: 2 });
+      mockEdit.mockResolvedValue({ ...oneOff, quantity: 2 });
       const { getByLabelText, getByText } = render(
         <PlannedMealRows items={[oneOff]} date="2026-10-24" />
       );
-      fireEvent.press(getByLabelText('Change amount of Birthday cake'));
-      fireEvent.changeText(
-        getByLabelText('Change amount of Birthday cake'),
-        '2'
-      );
+      fireEvent.press(getByLabelText('Edit Birthday cake'));
+      fireEvent.changeText(getByLabelText('Amount of Birthday cake'), '2');
       fireEvent.press(getByText('Save'));
       await waitFor(() =>
-        expect(mockUpdate).toHaveBeenCalledWith({
-          id: oneOff.item_key,
-          quantity: 2,
+        expect(mockEdit).toHaveBeenCalledWith({
+          item: oneOff,
+          changes: { quantity: 2 },
         })
       );
     });
@@ -352,13 +430,10 @@ describe('PlannedMealRows', () => {
       const { getByLabelText, getByText } = render(
         <PlannedMealRows items={[oneOff]} date="2026-10-24" />
       );
-      fireEvent.press(getByLabelText('Change amount of Birthday cake'));
-      fireEvent.changeText(
-        getByLabelText('Change amount of Birthday cake'),
-        '0'
-      );
+      fireEvent.press(getByLabelText('Edit Birthday cake'));
+      fireEvent.changeText(getByLabelText('Amount of Birthday cake'), '0');
       fireEvent.press(getByText('Save'));
-      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockEdit).not.toHaveBeenCalled();
       expect(getByText('Enter an amount above 0.')).toBeTruthy();
     });
   });

@@ -302,6 +302,7 @@ async function getFoodEntryMealsByDate(userId: string, selectedDate: string) {
             fem.meal_type_id,
             fem.entry_date,
             fem.entry_time,
+            fem.sort_order,
             fem.name,
             fem.description,
             fem.notes,
@@ -324,7 +325,7 @@ async function getFoodEntryMealsByDate(userId: string, selectedDate: string) {
             LEFT JOIN meal_types mt ON fem.meal_type_id = mt.id
             LEFT JOIN meals m ON fem.meal_template_id = m.id
             WHERE fem.user_id = $1 AND fem.entry_date = $2
-            ORDER BY mt.sort_order ASC, fem.entry_time ASC NULLS LAST, fem.created_at ASC`,
+            ORDER BY mt.sort_order ASC, fem.sort_order ASC NULLS LAST, fem.entry_time ASC NULLS LAST, fem.created_at ASC`,
       [userId, selectedDate]
     );
     return result.rows;

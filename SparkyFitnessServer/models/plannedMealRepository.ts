@@ -37,6 +37,10 @@ export interface PlannedItemRow {
   nutrition: PlannedNutrition | null;
   /** Picture(s) to show: the meal's or food's own, else the first food in the meal that has one. */
   images: string[];
+  /** Place in the meal's stored order; plan items have none until copied. */
+  sort_order: number | null;
+  /** 'HH:MM' planned for; plan items have none until copied. */
+  entry_time: string | null;
 }
 
 interface PlannedAssignmentRow {
@@ -438,6 +442,8 @@ async function getPlannedItemsForDay(
       template_id: row.template_id,
       template_name: row.template_name,
       item_key: itemKey,
+      sort_order: null,
+      entry_time: null,
       item_type: row.item_type,
       meal_type_id: row.meal_type_id,
       meal_type_name: row.meal_type_name,

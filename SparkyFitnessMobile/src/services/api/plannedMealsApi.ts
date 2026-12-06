@@ -1,4 +1,5 @@
 import type {
+  EditPlanItemBody,
   AddedPlannedMeal,
   CreatePlannedFoodBody,
   UpdatePlannedFoodBody,
@@ -68,6 +69,19 @@ export async function createPlannedFood(
     endpoint: `${BASE}/items`,
     serviceName: SERVICE_NAME,
     operation: 'plan food',
+    method: 'POST',
+    body,
+  });
+}
+
+/** Changes a meal plan's item for one day; returns the one-off copy. */
+export async function editPlanItem(
+  body: EditPlanItemBody
+): Promise<PlannedMealItem> {
+  return apiFetch<PlannedMealItem>({
+    endpoint: `${BASE}/plan-item`,
+    serviceName: SERVICE_NAME,
+    operation: 'change planned item',
     method: 'POST',
     body,
   });

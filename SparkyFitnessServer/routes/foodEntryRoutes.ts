@@ -5,11 +5,14 @@ import checkPermissionMiddleware from '../middleware/checkPermissionMiddleware.j
 import foodEntryService from '../services/foodEntryService.js';
 import { canAccessUserData } from '../utils/permissionUtils.js';
 import { clearUserTdeeCache } from '../services/AdaptiveTdeeService.js';
+import plannedMealService from '../services/plannedMealService.js';
+import { MealOrderRowMissingError } from '../models/mealOrderRepository.js';
 import {
   CopyFoodEntryItemBodySchema,
   CopyReviewedFoodEntriesFromUserBodySchema,
   CopySelectedFoodEntriesFromUserBodySchema,
   SetFoodEntryTimesBodySchema,
+  setMealOrderBodySchema,
   CopyReviewedFoodEntriesToUserBodySchema,
   CopySelectedFoodEntriesToUserBodySchema,
   isEntryTimeString,
@@ -1031,6 +1034,88 @@ router.post(
       clearUserTdeeCache(req.userId);
       res.status(201).json(copiedEntries);
     } catch (error) {
+      next(error);
+    }
+  }
+);
+/**
+ * @swagger
+ * /food-entries/order:
+ *   put:
+ *     summary: Set the order of one diary meal
+ *     tags: [Nutrition & Meals]
+ *     description: >
+ *       Stores the top-to-bottom order of one meal on one day: logged foods,
+ *       logged meals and planned items together. Only positions change; no
+ *       time changes. A meal plan item moved above another row becomes a
+ *       one-off copy for that day (returned in `replaced`). If any row is no
+ *       longer in the meal, nothing changes.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [date, meal_type_id, rows]
+ *             properties:
+ *               date:
+ *                 type: string
+ *                 format: date
+ *               meal_type_id:
+ *                 type: string
+ *                 format: uuid
+ *               rows:
+ *                 type: array
+ *                 minItems: 1
+ *                 maxItems: 200
+ *                 items:
+ *                   type: object
+ *                   required: [kind]
+ *                   properties:
+ *                     kind:
+ *                       type: string
+ *                       enum: [foodEntry, foodEntryMeal, plannedItem, planItem]
+ *                     id:
+ *                       type: string
+ *                       format: uuid
+ *                     template_id:
+ *                       type: string
+ *                       format: uuid
+ *                     item_key:
+ *                       type: string
+ *     responses:
+ *       200:
+ *         description: The plan items that became one-off copies.
+ *       400:
+ *         description: Invalid request body.
+ *       404:
+ *         description: A row is no longer in this meal; nothing changed.
+ */
+router.put(
+  '/order',
+  authenticate,
+  checkPermissionMiddleware('diary'),
+  async (req, res, next) => {
+    const parsed = setMealOrderBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid request' });
+      return;
+    }
+    try {
+      res
+        .status(200)
+        .json(
+          await plannedMealService.setMealOrder(
+            req.userId,
+            req.originalUserId || req.userId,
+            parsed.data
+          )
+        );
+    } catch (error) {
+      if (error instanceof MealOrderRowMissingError) {
+        res.status(404).json({ error: error.message });
+        return;
+      }
       next(error);
     }
   }

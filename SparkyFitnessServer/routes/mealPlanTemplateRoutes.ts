@@ -10,6 +10,7 @@ import { ValidationError } from '../utils/errors.js';
 import {
   createPlannedFoodBodySchema,
   createPlannedMealBodySchema,
+  editPlanItemBodySchema,
   updatePlannedFoodBodySchema,
   plannedMealActionBodySchema,
   plannedMealRestoreBodySchema,
@@ -438,6 +439,44 @@ router.post(
         .json(
           await plannedMealService.createPlannedMeal(req.userId, parsed.data)
         );
+    } catch (error) {
+      sendPlannedMealError(error, res, next);
+    }
+  }
+);
+
+/**
+ * @swagger
+ * /meal-plan-templates/planned/plan-item:
+ *   post:
+ *     summary: Change a meal plan item for one day
+ *     tags: [Nutrition & Meals]
+ *     description: >
+ *       Replaces a meal plan's item on one day with a one-off planned copy
+ *       carrying the changes (amount, serving, meal, day, time). The plan
+ *       itself and its other days are not changed. Returns the copy.
+ *     responses:
+ *       200:
+ *         description: The one-off copy.
+ *       400:
+ *         description: Invalid request body.
+ *       404:
+ *         description: The item is no longer planned for that day.
+ */
+router.post(
+  '/planned/plan-item',
+  authenticate,
+  checkPermissionMiddleware('diary'),
+  async (req, res, next) => {
+    const parsed = editPlanItemBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid request' });
+      return;
+    }
+    try {
+      res
+        .status(200)
+        .json(await plannedMealService.editPlanItem(req.userId, parsed.data));
     } catch (error) {
       sendPlannedMealError(error, res, next);
     }

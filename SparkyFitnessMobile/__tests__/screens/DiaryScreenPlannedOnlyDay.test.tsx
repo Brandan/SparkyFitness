@@ -54,6 +54,7 @@ jest.mock('../../src/hooks/usePlannedMeals', () => ({
     restorePlannedMealAsync: jest.fn(),
     isPending: false,
   }),
+  useSetMealOrder: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
 jest.mock('../../src/hooks/useCheckInPhotoSource', () => ({

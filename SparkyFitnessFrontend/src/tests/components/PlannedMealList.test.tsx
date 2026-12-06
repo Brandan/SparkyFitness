@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { emptyPlannedNutrition, type PlannedMealItem } from '@workspace/shared';
-import PlannedMealList, {
+import {
   PlannedAddAllButton,
+  PlannedMealRow,
+  PlannedSubtotal,
 } from '../../pages/Diary/PlannedMealList';
+import PlannedItemEditDialog from '../../pages/Diary/PlannedItemEditDialog';
 import { renderWithClient } from '../test-utils';
 
 jest.mock('react-i18next', () => ({
@@ -25,7 +29,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@/contexts/PreferencesContext', () => ({
-  usePreferences: () => ({ timezone: 'America/Denver' }),
+  usePreferences: () => ({ timezone: 'America/Denver', timeFormat: 'HH:mm' }),
 }));
 
 const mockToast = jest.fn();
@@ -37,8 +41,10 @@ const mockAdd = jest.fn();
 const mockSkip = jest.fn();
 const mockRestore = jest.fn();
 const mockUpdate = jest.fn();
+const mockEditPlanItem = jest.fn();
 jest.mock('@/api/Foods/plannedMeals', () => ({
   updatePlannedFood: (...args: unknown[]) => mockUpdate(...args),
+  editPlanItem: (...args: unknown[]) => mockEditPlanItem(...args),
   getPlannedMeals: jest.fn(),
   addPlannedMeal: (...args: unknown[]) => mockAdd(...args),
   skipPlannedMeal: (...args: unknown[]) => mockSkip(...args),
@@ -76,20 +82,62 @@ const target = {
   item_key: item.item_key,
 };
 
+jest.mock('@/hooks/Diary/useMealTypes', () => ({
+  useMealTypes: () => ({
+    data: [
+      { id: '22222222-2222-4222-8222-222222222222', name: 'Breakfast' },
+      { id: '77777777-7777-4777-8777-777777777777', name: 'Lunch' },
+    ],
+  }),
+}));
+
+jest.mock('@/hooks/Foods/useFoodVariants', () => ({
+  useFoodVariants: () => ({ data: [] }),
+}));
+
+const convert = (value: number) => value;
+
+// The rows as MealCard lays them out, plus the edit dialog it owns.
+const Harness = ({
+  items,
+  onOpenImages,
+}: {
+  items: PlannedMealItem[];
+  onOpenImages?: jest.Mock;
+}) => {
+  const [editing, setEditing] = useState<PlannedMealItem | null>(null);
+  return (
+    <>
+      {items.map((planned) => (
+        <PlannedMealRow
+          key={planned.item_key}
+          item={planned}
+          selectedDate="2026-10-24"
+          mealName="Breakfast"
+          energyUnit="kcal"
+          convertEnergy={convert}
+          onOpenImages={onOpenImages}
+          onEdit={setEditing}
+        />
+      ))}
+      <PlannedSubtotal
+        items={items}
+        energyUnit="kcal"
+        convertEnergy={convert}
+      />
+      <PlannedItemEditDialog
+        item={editing}
+        date="2026-10-24"
+        onClose={() => setEditing(null)}
+      />
+    </>
+  );
+};
+
 const renderList = (
   items: PlannedMealItem[] = [item],
   onOpenImages?: jest.Mock
-) =>
-  renderWithClient(
-    <PlannedMealList
-      items={items}
-      selectedDate="2026-10-24"
-      mealName="Breakfast"
-      energyUnit="kcal"
-      convertEnergy={(value) => value}
-      onOpenImages={onOpenImages}
-    />
-  );
+) => renderWithClient(<Harness items={items} onOpenImages={onOpenImages} />);
 
 // Add all sits in the meal header, next to Add Food, not in the list.
 const renderAddAll = (items: PlannedMealItem[] = [item]) =>
@@ -169,11 +217,6 @@ describe('PlannedMealList', () => {
     renderList([{ ...item, calories: null }]);
 
     expect(screen.getByText('1 serving')).toBeInTheDocument();
-  });
-
-  it('renders nothing when nothing is planned', () => {
-    const { container } = renderList([]);
-    expect(container).toBeEmptyDOMElement();
   });
 
   it('adds the item to the diary and offers undo with the created ids', async () => {
@@ -302,17 +345,19 @@ describe('PlannedMealList', () => {
       foods: [],
     };
 
-    it('is labelled one-off and can be changed', () => {
+    it('is labelled one-off and can be edited', () => {
       renderList([oneOff]);
       expect(screen.getByText('Planned · one-off')).toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'Change amount of Birthday cake' })
+        screen.getByRole('button', { name: 'Edit Birthday cake' })
       ).toBeInTheDocument();
     });
 
-    it('offers no Change button for a plan item', () => {
-      renderList([item]);
-      expect(screen.queryByText('Change')).not.toBeInTheDocument();
+    it('shows the planned time', () => {
+      renderList([{ ...oneOff, entry_time: '07:30' }]);
+      expect(
+        screen.getByRole('button', { name: '07:30, Edit Birthday cake' })
+      ).toBeInTheDocument();
     });
 
     it('adds with a null template id', async () => {
@@ -332,13 +377,13 @@ describe('PlannedMealList', () => {
       );
     });
 
-    it('saves a new amount', async () => {
+    it('saves only what changed', async () => {
       mockUpdate.mockResolvedValue({ ...oneOff, quantity: 2 });
       renderList([oneOff]);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Change amount of Birthday cake' })
+        screen.getByRole('button', { name: 'Edit Birthday cake' })
       );
-      const input = await screen.findByLabelText('Amount (slice)');
+      const input = await screen.findByLabelText('Amount');
       fireEvent.change(input, { target: { value: '2' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() =>
@@ -351,12 +396,36 @@ describe('PlannedMealList', () => {
     it('will not save an amount of zero', async () => {
       renderList([oneOff]);
       fireEvent.click(
-        screen.getByRole('button', { name: 'Change amount of Birthday cake' })
+        screen.getByRole('button', { name: 'Edit Birthday cake' })
       );
-      const input = await screen.findByLabelText('Amount (slice)');
+      const input = await screen.findByLabelText('Amount');
       fireEvent.change(input, { target: { value: '0' } });
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
       expect(screen.getByText('Enter an amount above 0.')).toBeInTheDocument();
     });
+  });
+
+  it('edits a plan item for this day only, through a one-off copy', async () => {
+    mockEditPlanItem.mockResolvedValue({ ...item, template_id: null });
+    renderList([item]);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Eggs and sausage' })
+    );
+    expect(
+      await screen.findByText(
+        'Changes apply to this day only. Your meal plan stays the same.'
+      )
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Amount'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mockEditPlanItem).toHaveBeenCalledWith({
+        ...target,
+        changes: { quantity: 3 },
+      })
+    );
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });

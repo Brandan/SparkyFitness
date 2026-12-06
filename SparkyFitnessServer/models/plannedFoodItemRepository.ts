@@ -3,7 +3,7 @@ import format from 'pg-format';
 import type {
   CreatePlannedFoodBody,
   CreatePlannedMealBody,
-  UpdatePlannedFoodBody,
+  PlannedItemChanges,
 } from '@workspace/shared';
 import { getClient } from '../db/poolManager.js';
 import { createFoodEntryMealWithClient } from './foodEntryMealRepository.js';
@@ -34,6 +34,11 @@ export interface PlannedFoodItemRecord {
   status: PlannedFoodStatus;
   food_entry_id: string | null;
   food_entry_meal_id: string | null;
+  sort_order: number | null;
+  /** 'HH:MM' it is planned for, or null. */
+  entry_time: string | null;
+  /** The meal plan a one-off copy was made from, if any. */
+  source_template_id: string | null;
 }
 
 interface PlannedFoodJoinRow {
@@ -55,10 +60,14 @@ interface PlannedFoodJoinRow {
   meal_serving_size: string | number | null;
   meal_total_servings: string | number | null;
   meal_images: string[] | null;
+  sort_order: number | null;
+  entry_time: string | null;
+  source_template_name: string | null;
 }
 
 const RECORD_COLUMNS = `id, to_char(plan_date, 'YYYY-MM-DD') AS plan_date, meal_type_id,
-  food_id, variant_id, meal_id, quantity, unit, status, food_entry_id, food_entry_meal_id`;
+  food_id, variant_id, meal_id, quantity, unit, status, food_entry_id, food_entry_meal_id,
+  sort_order, to_char(entry_time, 'HH24:MI') AS entry_time, source_template_id`;
 
 function toRecord(row: Record<string, unknown>): PlannedFoodItemRecord {
   return {
@@ -73,6 +82,12 @@ function toRecord(row: Record<string, unknown>): PlannedFoodItemRecord {
     status: row.status as PlannedFoodStatus,
     food_entry_id: (row.food_entry_id as string | null) ?? null,
     food_entry_meal_id: (row.food_entry_meal_id as string | null) ?? null,
+    sort_order:
+      row.sort_order === null || row.sort_order === undefined
+        ? null
+        : Number(row.sort_order),
+    entry_time: (row.entry_time as string | null) ?? null,
+    source_template_id: (row.source_template_id as string | null) ?? null,
   };
 }
 
@@ -102,14 +117,19 @@ async function getOpenItemsForDay(
          m.name AS meal_name,
          m.serving_size AS meal_serving_size,
          m.total_servings AS meal_total_servings,
-         m.images AS meal_images
+         m.images AS meal_images,
+         p.sort_order,
+         to_char(p.entry_time, 'HH24:MI') AS entry_time,
+         src.name AS source_template_name
        FROM planned_food_items p
+       LEFT JOIN meal_plan_templates src ON src.id = p.source_template_id
        LEFT JOIN foods f ON f.id = p.food_id
        LEFT JOIN meals m ON m.id = p.meal_id
        LEFT JOIN meal_types mt ON mt.id = p.meal_type_id
        LEFT JOIN food_variants fv ON fv.id = p.variant_id
        WHERE p.user_id = $1 AND p.plan_date = $2 AND p.status = 'planned'
-       ORDER BY p.created_at ASC, p.id ASC`,
+       ORDER BY p.sort_order ASC NULLS LAST, p.entry_time ASC NULLS LAST,
+                p.created_at ASC, p.id ASC`,
       [userId, day]
     );
     const rows = result.rows as PlannedFoodJoinRow[];
@@ -137,9 +157,11 @@ async function getOpenItemsForDay(
         const ownImages = usableImages(row.meal_images);
         return {
           template_id: null,
-          template_name: '',
+          template_name: row.source_template_name ?? '',
           item_key: row.id,
           item_type: 'meal',
+          sort_order: row.sort_order,
+          entry_time: row.entry_time,
           meal_type_id: row.meal_type_id,
           meal_type_name: row.meal_type_name,
           meal_id: row.meal_id,
@@ -166,9 +188,11 @@ async function getOpenItemsForDay(
       }
       return {
         template_id: null,
-        template_name: '',
+        template_name: row.source_template_name ?? '',
         item_key: row.id,
         item_type: 'food',
+        sort_order: row.sort_order,
+        entry_time: row.entry_time,
         meal_type_id: row.meal_type_id,
         meal_type_name: row.meal_type_name,
         meal_id: null,
@@ -255,8 +279,8 @@ async function create(
   try {
     const result = await client.query(
       `INSERT INTO planned_food_items
-         (user_id, plan_date, meal_type_id, food_id, variant_id, quantity, unit)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (user_id, plan_date, meal_type_id, food_id, variant_id, quantity, unit, entry_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${RECORD_COLUMNS}`,
       [
         userId,
@@ -266,6 +290,7 @@ async function create(
         body.variant_id,
         body.quantity,
         body.unit,
+        body.entry_time ?? null,
       ]
     );
     return toRecord(result.rows[0]);
@@ -294,8 +319,8 @@ async function createMeal(
   try {
     const result = await client.query(
       `INSERT INTO planned_food_items
-         (user_id, plan_date, meal_type_id, meal_id, quantity, unit)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (user_id, plan_date, meal_type_id, meal_id, quantity, unit, entry_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING ${RECORD_COLUMNS}`,
       [
         userId,
@@ -304,6 +329,7 @@ async function createMeal(
         body.meal_id,
         body.quantity,
         body.unit,
+        body.entry_time ?? null,
       ]
     );
     return toRecord(result.rows[0]);
@@ -316,7 +342,7 @@ async function createMeal(
 async function update(
   userId: string,
   id: string,
-  patch: UpdatePlannedFoodBody
+  patch: PlannedItemChanges
 ): Promise<PlannedFoodItemRecord | null> {
   const client = await getClient(userId);
   try {
@@ -326,6 +352,9 @@ async function update(
          variant_id = COALESCE($4, variant_id),
          quantity = COALESCE($5, quantity),
          unit = COALESCE($6, unit),
+         plan_date = COALESCE($7::date, plan_date),
+         -- $8 says whether entry_time was sent, so null can clear it.
+         entry_time = CASE WHEN $8::boolean THEN $9::time ELSE entry_time END,
          updated_at = now()
        WHERE id = $1 AND user_id = $2 AND status = 'planned'
        RETURNING ${RECORD_COLUMNS}`,
@@ -336,6 +365,9 @@ async function update(
         patch.variant_id ?? null,
         patch.quantity ?? null,
         patch.unit ?? null,
+        patch.date ?? null,
+        patch.entry_time !== undefined,
+        patch.entry_time ?? null,
       ]
     );
     return result.rows[0] ? toRecord(result.rows[0]) : null;
@@ -459,6 +491,13 @@ async function addMealToDiary(
       },
       userId
     );
+    // The logged meal takes the planned item's place in the meal.
+    if (item.sort_order !== null) {
+      await client.query(
+        'UPDATE food_entry_meals SET sort_order = $1 WHERE id = $2 AND user_id = $3',
+        [item.sort_order, foodEntryMeal.id, userId]
+      );
+    }
     const denominator =
       Number(meal.serving_size || 1) * Number(meal.total_servings || 1);
     const multiplier = denominator > 0 ? item.quantity / denominator : 1;
@@ -547,6 +586,74 @@ async function addMealToDiary(
   }
 }
 
+/** What a one-off copy of a meal plan item is made of. */
+export interface PlanItemCopy {
+  plan_date: string;
+  meal_type_id: string;
+  food_id: string | null;
+  variant_id: string | null;
+  meal_id: string | null;
+  quantity: number;
+  unit: string;
+  entry_time: string | null;
+  sort_order: number | null;
+}
+
+/**
+ * Replaces a meal plan's item on one day with a one-off copy, in one
+ * transaction: the plan item is marked 'replaced' for that day (so it is not
+ * listed twice) and the copy is written. Null when the item was already
+ * added, skipped or replaced on that day.
+ */
+async function replacePlanItemWithCopy(
+  userId: string,
+  target: { templateId: string; date: string; itemKey: string },
+  copy: PlanItemCopy
+): Promise<PlannedFoodItemRecord | null> {
+  const client = await getClient(userId);
+  try {
+    await client.query('BEGIN');
+    const marked = await client.query(
+      `INSERT INTO meal_plan_occurrences (user_id, template_id, plan_date, item_key, status)
+       VALUES ($1, $2, $3, $4, 'replaced')
+       ON CONFLICT (template_id, plan_date, item_key) DO NOTHING
+       RETURNING id`,
+      [userId, target.templateId, target.date, target.itemKey]
+    );
+    if (marked.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const result = await client.query(
+      `INSERT INTO planned_food_items
+         (user_id, plan_date, meal_type_id, food_id, variant_id, meal_id,
+          quantity, unit, entry_time, sort_order, source_template_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING ${RECORD_COLUMNS}`,
+      [
+        userId,
+        copy.plan_date,
+        copy.meal_type_id,
+        copy.food_id,
+        copy.variant_id,
+        copy.meal_id,
+        copy.quantity,
+        copy.unit,
+        copy.entry_time,
+        copy.sort_order,
+        target.templateId,
+      ]
+    );
+    await client.query('COMMIT');
+    return toRecord(result.rows[0]);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function deleteEntry(userId: string, entryId: string): Promise<void> {
   const client = await getClient(userId);
   try {
@@ -571,6 +678,7 @@ export {
   setStatus,
   restore,
   addMealToDiary,
+  replacePlanItemWithCopy,
   deleteEntry,
 };
 export default {
@@ -585,5 +693,6 @@ export default {
   setStatus,
   restore,
   addMealToDiary,
+  replacePlanItemWithCopy,
   deleteEntry,
 };

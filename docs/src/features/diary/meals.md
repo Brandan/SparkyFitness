@@ -72,4 +72,16 @@ Switching a plan from automatic to planned keeps today's entries exactly as they
 
 To plan something without a meal plan (a birthday cake on Saturday, tomorrow's lunch), use the add-food screen as usual and choose **Planned** instead of **Eaten**. On a future day **Planned** is already selected; on today or a past day **Eaten** is. The choice applies only to that food and is never remembered. A planned food needs a saved food, so a result from an online search has to be saved first, and meals cannot be planned this way.
 
-The food appears in that day's meal as a **Planned · one-off** item, next to anything a meal plan puts there. It looks and behaves the same: it shows its calories and macros, counts toward the **planned** figures and not the day's totals, and has **Add to diary**, **Skip** and **Undo**. A one-off item also has **Change**, which edits its amount. A one-off item that was not added stays on the day it was planned for; it is never carried forward.
+The food appears in that day's meal as a **Planned · one-off** item, next to anything a meal plan puts there. It looks and behaves the same: it shows its calories and macros, counts toward the **planned** figures and not the day's totals, and has **Add to diary**, **Skip** and **Undo**. A one-off item that was not added stays on the day it was planned for; it is never carried forward.
+
+### Changing a planned item
+
+Every planned item has **Edit**. It changes the amount, the serving, the meal, the day and the time the item is planned for (the time is optional; **Clear** removes it). An item moved to another meal or day goes to the end of that meal. A planned time is shown on the item, and **Add to diary** logs the entry at that time; with no planned time, the entry gets the time you added it.
+
+Editing an item that comes from a meal plan changes it for that day only: the plan and its other days stay the same. That day's item becomes a one-off copy with your changes.
+
+### Arranging a meal
+
+A meal's items, logged and planned, share one order, so a planned item can sit between foods you have already logged. Moving an item never changes anyone's time. On the web, drag an item by the grip on its right (or focus the grip, press Space, move with the arrow keys and press Space again); **Undo** appears after each move. On the phone, tap **Reorder** next to the meal's name, move items with the up and down arrows, then tap **Done**. A meal you have never arranged is listed by time, as before, and something logged after you arranged a meal goes to the end. When you add a planned item to the diary, the entry keeps the item's place.
+
+To change several logged times at once on the web, open the meal's **⋯** menu and choose **Set times…**. It lists the meal's logged items with their times; **Space out from the first time** fills the rest at a chosen interval. Changing a time there does not move anything, and **Undo** appears after saving. The same menu holds the meal's copy actions and **Create Meal from Diary**.

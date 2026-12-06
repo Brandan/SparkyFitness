@@ -1,4 +1,5 @@
-// Mirrors public.meal_plan_occurrences (migration 20261023120000_add_planned_meals.sql)
+// Mirrors public.meal_plan_occurrences (migrations 20261023120000_add_planned_meals.sql
+// and 20261206120000_add_meal_item_sort_order.sql)
 import { z } from 'zod';
 
 const userIdSchema = z.any();
@@ -10,7 +11,11 @@ export const mealPlanOccurrencesIdSchema = z.string().and(
   })
 );
 
-export const mealPlanOccurrenceStatusSchema = z.enum(['added', 'skipped']);
+export const mealPlanOccurrenceStatusSchema = z.enum([
+  'added',
+  'skipped',
+  'replaced',
+]);
 
 export const mealPlanOccurrencesSchema = z.object({
   id: mealPlanOccurrencesIdSchema,

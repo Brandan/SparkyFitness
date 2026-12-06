@@ -2707,7 +2707,13 @@
     "tapToAddFood": "Tap to add food",
     "caloriesShort": "kcal",
     "nutritionBreakdown": "{{label}} nutrition breakdown",
-    "plannedCalories": "+{{calories}} planned"
+    "plannedCalories": "+{{calories}} planned",
+    "reorder": "Reorder",
+    "reorderDone": "Done",
+    "reorderNamed": "Reorder {{label}}",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "reorderError": "Could not reorder. Nothing was changed."
   },
   "exerciseSummary": {
     "tapToAdd": "Tap to add exercise",
@@ -10295,13 +10301,21 @@
     "subtotal": "Planned:",
     "planError": "Could not plan that food.",
     "oneOff": "One-off",
-    "change": "Change",
-    "changeNamed": "Change amount of {{name}}",
     "changeAmountTitle": "Change {{name}}",
     "amount": "Amount ({{unit}})",
     "amountInvalid": "Enter an amount above 0.",
     "save": "Save",
     "cancel": "Cancel",
-    "updateError": "Could not change the planned food."
+    "updateError": "Could not change the planned food.",
+    "amountNamed": "Amount of {{name}}",
+    "serving": "Serving",
+    "meal": "Meal",
+    "time": "Time",
+    "noTime": "None",
+    "clearTime": "Clear",
+    "editPlanItemNote": "Changes apply to this day only. Your meal plan stays the same.",
+    "moved": "Moved {{name}}",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}"
   }
 }

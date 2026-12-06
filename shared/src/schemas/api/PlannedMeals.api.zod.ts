@@ -10,6 +10,11 @@ const dayString = z
   .string()
   .refine(isDayString, { message: 'Expected YYYY-MM-DD' });
 
+const entryTimeSchema = z
+  .string()
+  .refine(isEntryTimeString, { message: 'Expected HH:MM (24h)' })
+  .transform((value) => value.slice(0, 5));
+
 export const plannedMealsQuerySchema = z.object({ date: dayString }).strict();
 
 const plannedNutritionSchema = z.object({
@@ -54,6 +59,13 @@ export const plannedMealItemSchema = z.object({
   nutrition: plannedNutritionSchema.nullable().optional(),
   /** The item's own pictures (a meal falls back to its first food that has one); may be empty. */
   images: z.array(z.string()),
+  /**
+   * Place in the meal's stored order, shared with logged rows; null (or
+   * absent, on older servers) when it has none and sorts by time.
+   */
+  sort_order: z.number().int().nullable().optional(),
+  /** 'HH:MM' the item is planned for; null when no time is planned. */
+  entry_time: z.string().nullable().optional(),
 });
 
 export const plannedMealsResponseSchema = z.array(plannedMealItemSchema);
@@ -73,11 +85,7 @@ export const plannedMealActionBodySchema = z
      * stamps it on the entries it writes, so a meal sorts by when each item
      * was really eaten; ignored by skip.
      */
-    entry_time: z
-      .string()
-      .refine(isEntryTimeString, { message: 'Expected HH:MM (24h)' })
-      .transform((value) => value.slice(0, 5))
-      .optional(),
+    entry_time: entryTimeSchema.optional(),
   })
   .strict();
 
@@ -104,6 +112,8 @@ export const createPlannedFoodBodySchema = z
     variant_id: z.string().uuid(),
     quantity: z.number().positive().max(1_000_000),
     unit: z.string().min(1).max(50),
+    /** Optional 'HH:MM' it is planned for. */
+    entry_time: entryTimeSchema.nullable().optional(),
   })
   .strict();
 
@@ -116,25 +126,50 @@ export const createPlannedMealBodySchema = z
     /** Amount in the saved meal's own serving unit, as the meal plan form uses. */
     quantity: z.number().positive().max(1_000_000),
     unit: z.string().min(1).max(50),
+    /** Optional 'HH:MM' it is planned for. */
+    entry_time: entryTimeSchema.nullable().optional(),
   })
   .strict();
 
+const plannedItemChangesShape = {
+  /** Move it to another day. */
+  date: dayString.optional(),
+  /** Move it to another meal. */
+  meal_type_id: z.string().uuid().optional(),
+  variant_id: z.string().uuid().optional(),
+  quantity: z.number().positive().max(1_000_000).optional(),
+  unit: z.string().min(1).max(50).optional(),
+  /** 'HH:MM' it is planned for; null clears the time. */
+  entry_time: entryTimeSchema.nullable().optional(),
+};
+
 /** Change a one-off planned food or meal; send only what changed. */
 export const updatePlannedFoodBodySchema = z
-  .object({
-    meal_type_id: z.string().uuid().optional(),
-    variant_id: z.string().uuid().optional(),
-    quantity: z.number().positive().max(1_000_000).optional(),
-    unit: z.string().min(1).max(50).optional(),
-  })
+  .object(plannedItemChangesShape)
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
     message: 'Nothing to update',
   });
 
+/**
+ * Change a meal plan's item for one day only. The plan is left alone: the
+ * item is replaced on that day by a one-off copy carrying the changes, and
+ * the copy is returned. Send an empty `changes` to only make the copy.
+ */
+export const editPlanItemBodySchema = z
+  .object({
+    template_id: z.string().uuid(),
+    date: dayString,
+    item_key: z.string().min(1).max(200),
+    changes: z.object(plannedItemChangesShape).strict(),
+  })
+  .strict();
+
 export type CreatePlannedFoodBody = z.infer<typeof createPlannedFoodBodySchema>;
 export type CreatePlannedMealBody = z.infer<typeof createPlannedMealBodySchema>;
 export type UpdatePlannedFoodBody = z.infer<typeof updatePlannedFoodBodySchema>;
+export type PlannedItemChanges = UpdatePlannedFoodBody;
+export type EditPlanItemBody = z.infer<typeof editPlanItemBodySchema>;
 export type PlannedMealComponent = z.infer<typeof plannedMealComponentSchema>;
 export type PlannedMealItem = z.infer<typeof plannedMealItemSchema>;
 export type PlannedMealActionBody = z.infer<typeof plannedMealActionBodySchema>;

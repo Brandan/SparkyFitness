@@ -1,4 +1,5 @@
 import type {
+  EditPlanItemBody,
   AddedPlannedMeal,
   CreatePlannedFoodBody,
   CreatePlannedMealBody,
@@ -51,6 +52,13 @@ export const createPlannedMeal = async (
   body: CreatePlannedMealBody
 ): Promise<PlannedMealItem> => {
   return await api.post('/meal-plan-templates/planned/meals', { body });
+};
+
+/** Changes a meal plan's item for one day; returns the one-off copy. */
+export const editPlanItem = async (
+  body: EditPlanItemBody
+): Promise<PlannedMealItem> => {
+  return await api.post('/meal-plan-templates/planned/plan-item', { body });
 };
 
 export const updatePlannedFood = async (
