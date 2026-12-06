@@ -1,5 +1,6 @@
 // Mirrors public.planned_food_items (migrations 20261025120000_add_planned_food_items.sql
-// and 20261110120000_planned_food_items_allow_meals.sql)
+// 20261110120000_planned_food_items_allow_meals.sql and
+// 20261206120000_add_meal_item_sort_order.sql)
 import { z } from 'zod';
 
 const userIdSchema = z.any();
@@ -9,6 +10,7 @@ const foodVariantsIdSchema = z.any();
 const foodEntriesIdSchema = z.any();
 const mealsIdSchema = z.any();
 const foodEntryMealsIdSchema = z.any();
+const mealPlanTemplatesIdSchema = z.any();
 
 export const plannedFoodItemsIdSchema = z.string().and(
   z.object({
@@ -35,6 +37,9 @@ export const plannedFoodItemsSchema = z.object({
   status: plannedFoodItemStatusSchema,
   food_entry_id: foodEntriesIdSchema.nullable(),
   food_entry_meal_id: foodEntryMealsIdSchema.nullable(),
+  sort_order: z.number().nullable(),
+  entry_time: z.string().nullable(),
+  source_template_id: mealPlanTemplatesIdSchema.nullable(),
   created_at: z.date(),
   updated_at: z.date(),
 });
@@ -52,6 +57,9 @@ export const plannedFoodItemsInitializerSchema = z.object({
   status: plannedFoodItemStatusSchema.optional(),
   food_entry_id: foodEntriesIdSchema.optional().nullable(),
   food_entry_meal_id: foodEntryMealsIdSchema.optional().nullable(),
+  sort_order: z.number().optional().nullable(),
+  entry_time: z.string().optional().nullable(),
+  source_template_id: mealPlanTemplatesIdSchema.optional().nullable(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
 });
@@ -69,6 +77,9 @@ export const plannedFoodItemsMutatorSchema = z.object({
   status: plannedFoodItemStatusSchema.optional(),
   food_entry_id: foodEntriesIdSchema.optional().nullable(),
   food_entry_meal_id: foodEntryMealsIdSchema.optional().nullable(),
+  sort_order: z.number().optional().nullable(),
+  entry_time: z.string().optional().nullable(),
+  source_template_id: mealPlanTemplatesIdSchema.optional().nullable(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
 });

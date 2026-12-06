@@ -4118,30 +4118,9 @@
     "copyItemSuccess": "Copied to {{meal}}, {{date}}.",
     "reorder": {
       "handle": "Reorder {{name}}",
-      "changeTimes": "Change times in this meal",
-      "movedTo": "Moved {{name}} to {{time}}",
-      "between": "Between {{above}} ({{aboveTime}}) and {{below}} ({{belowTime}})",
-      "after": "After {{name}} ({{time}})",
-      "before": "Before {{name}} ({{time}})",
-      "adjust": "Adjust times",
       "undone": "Order restored",
-      "updated_one": "Updated {{count}} time",
-      "updated_other": "Updated {{count}} times",
       "error": "Could not reorder. Nothing was changed.",
-      "title": "Times for {{mealName}}",
-      "description": "This meal is ordered by time. Each time must be later than the one above it. Items with no time stay at the bottom.",
-      "moved": "Moved",
-      "mustBeAfter": "Must be after {{time}}",
-      "needsTime": "Needs a time",
-      "was": "Was {{time}}",
-      "hadNoTime": "Had no time",
-      "spaceFromFirst": "Space out from the first time",
-      "everyMinutes_one": "Every {{count}} min",
-      "everyMinutes_other": "Every {{count}} min",
-      "applySpacing": "Apply",
-      "saveCount_one": "Save {{count}} time",
-      "saveCount_other": "Save {{count}} times",
-      "saveNone": "No changes"
+      "moved": "Moved {{name}}"
     },
     "stickyBar": {
       "macroLabel": "{{name}} {{eaten}} of {{goal}} g",
@@ -4158,6 +4137,23 @@
       "under": "under",
       "title": "Eaten plus planned vs goal",
       "mealTitle": "Eaten plus planned vs this meal's target"
+    },
+    "editTimeNamed": "Edit {{name}}",
+    "mealTimes": {
+      "title": "Times for {{mealName}}",
+      "description": "Changing a time does not move an item. Leave a time empty to clear it.",
+      "was": "Was {{time}}",
+      "hadNoTime": "Had no time",
+      "spaceFromFirst": "Space out from the first time",
+      "everyMinutes_one": "Every {{count}} min",
+      "everyMinutes_other": "Every {{count}} min",
+      "applySpacing": "Apply",
+      "saveCount_one": "Save {{count}} time",
+      "saveCount_other": "Save {{count}} times",
+      "saveNone": "No changes",
+      "updated_one": "Updated {{count}} time",
+      "updated_other": "Updated {{count}} times",
+      "error": "Could not change the times. Nothing was changed."
     }
   },
   "nutrientGoalDirection": {
@@ -4289,7 +4285,10 @@
     "editFoodDatabaseDescription": "Edit the nutritional information for this food in your database.",
     "editingTemporarilyUnavailable": "Editing food details is temporarily unavailable due to schema changes.",
     "logEaten": "Eaten",
-    "logPlanned": "Planned"
+    "logPlanned": "Planned",
+    "moreActions": "More for {{mealName}}",
+    "setTimes": "Set times…",
+    "copyToDay": "Copy to another day…"
   },
   "checkIn": {
     "newCheckin": "New check-in",
@@ -10639,16 +10638,24 @@
     "subtotal": "Planned:",
     "planned": "Planned {{name}} for {{mealName}}",
     "oneOffBadge": "Planned · one-off",
-    "changeAmountTitle": "Change {{name}}",
-    "amount": "Amount ({{unit}})",
     "amountInvalid": "Enter an amount above 0.",
-    "changeNamed": "Change amount of {{name}}",
-    "change": "Change",
     "planFoodError": "Could not plan that food.",
     "planMealError": "Could not plan that meal.",
     "planMealTitle": "Plan {{name}}",
     "planMealDescription": "Planned for {{mealName}}. It is not in your totals until you add it to the diary.",
     "addToPlan": "Add to Plan",
-    "updateError": "Could not change the planned food."
+    "updateError": "Could not change the planned food.",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}",
+    "editTitle": "Edit {{name}}",
+    "editPlanItemNote": "Changes apply to this day only. Your meal plan stays the same.",
+    "amountLabel": "Amount",
+    "servingLabel": "Unit",
+    "mealLabel": "Meal",
+    "dayLabel": "Day",
+    "timeLabel": "Time (optional)",
+    "clearTime": "Clear",
+    "movedTo": "Moved {{name}} to {{mealName}}, {{date}}",
+    "amount": "Amount ({{unit}})"
   }
 }

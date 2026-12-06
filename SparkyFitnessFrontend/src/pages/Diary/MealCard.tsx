@@ -20,7 +20,18 @@ import {
   ClipboardCopy,
   PlusCircle,
   Users,
+  Clock,
+  MoreHorizontal,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import MealTimesDialog from './MealTimesDialog';
+import type { MealTimeRow } from '@/utils/mealTimes';
 import { useState } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format, parse } from 'date-fns';
@@ -40,11 +51,18 @@ import {
 } from '@/hooks/Diary/useFoodEntries';
 import { toast } from '@/hooks/use-toast';
 import CopyFoodEntryDialog from './CopyFoodEntryDialog';
-import PlannedMealList, {
+import {
   PlannedAddAllButton,
   PlannedMacroFigures,
+  PlannedMealRow,
+  PlannedSubtotal,
 } from './PlannedMealList';
-import { sumPlannedNutrition, type PlannedMealItem } from '@workspace/shared';
+import PlannedItemEditDialog from './PlannedItemEditDialog';
+import {
+  sumPlannedNutrition,
+  toHourMinute,
+  type PlannedMealItem,
+} from '@workspace/shared';
 import type { Food, FoodEntry, GlycemicIndex } from '@/types/food';
 import type { Meal, FoodEntryMeal } from '@/types/meal';
 import { formatTimeOfDayString } from '@/utils/timeFormatters';
@@ -53,9 +71,8 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { mealEntryKey, useMealReorder } from '@/hooks/Diary/useMealReorder';
+import { useMealReorder } from '@/hooks/Diary/useMealReorder';
 import SortableRow from '@/components/SortableRow';
-import MealRetimeDialog from './MealRetimeDialog';
 import {
   MOBILE_ENTRY_NUTRIENT_LIMIT,
   MOBILE_NUTRIENT_LABEL_OVERRIDES,
@@ -130,6 +147,8 @@ interface MealCardProps {
   customNutrients?: UserCustomNutrient[]; // Add customNutrients prop
   /** Items a "show as planned" plan has for this meal; not in any total. */
   plannedItems?: PlannedMealItem[];
+  /** The meal type's id; reordering waits for it. */
+  mealTypeId?: string;
   shouldOpenFoodSearch?: boolean;
   onFoodSearchClose?: () => void;
 }
@@ -151,6 +170,7 @@ const MealCard = ({
   selectedDate,
   customNutrients = [], // Default to empty array
   plannedItems = [],
+  mealTypeId,
 }: MealCardProps) => {
   const { t } = useTranslation();
   const {
@@ -203,13 +223,33 @@ const MealCard = ({
   debug(loggingLevel, 'MealCard: Component rendered for meal:', meal.name);
   debug(loggingLevel, 'MealCard: meal.entries:', meal.entries);
   const [editingFood, setEditingFood] = useState<Food | null>(null); // Changed from editingFoodEntry to editingFood
-  // Drag to reorder. The meal is sorted by time, so a move sets times.
+  // Drag to reorder: logged and planned rows share one stored order.
   const reorder = useMealReorder({
     entries: meal.entries,
-    mealType: meal.type,
-    timeFormat,
+    plannedItems,
+    date: selectedDate,
+    mealTypeId,
   });
-  const canReorder = reorder.entries.length > 1;
+  const canReorder = reorder.canReorder;
+  const [editingPlanned, setEditingPlanned] = useState<PlannedMealItem | null>(
+    null
+  );
+  const [timesOpen, setTimesOpen] = useState(false);
+  // The logged rows in diary order, for setting the meal's times at once.
+  const timeRows: MealTimeRow[] = reorder.rows.flatMap((row) => {
+    if (row.type !== 'logged') return [];
+    const isLoggedMeal = 'foods' in row.entry && 'entry_date' in row.entry;
+    return [
+      {
+        kind: isLoggedMeal
+          ? ('foodEntryMeal' as const)
+          : ('foodEntry' as const),
+        id: row.entry.id,
+        name: row.name,
+        time: toHourMinute(row.entry.entry_time),
+      },
+    ];
+  });
 
   const quickInfoPreferences =
     nutrientDisplayPreferences.find(
@@ -318,8 +358,7 @@ const MealCard = ({
     (item) => item.nutrition != null
   );
 
-  const plannedListProps = {
-    items: plannedItems,
+  const plannedRowProps = {
     selectedDate,
     mealName: meal.name,
     energyUnit,
@@ -328,6 +367,7 @@ const MealCard = ({
     nutrients: visibleNutrientsForGrid,
     customNutrients,
     isMobile,
+    onEdit: setEditingPlanned,
   };
 
   return (
@@ -500,53 +540,73 @@ const MealCard = ({
                   />
                 </DialogContent>
               </Dialog>
-              {/* Existing clock icon would go here if it were part of this component */}
-              <Button
-                size="default"
-                onClick={() => onCopyClick(meal.type)}
-                title={t('diary.copyAllToDate', 'Copy entire day to date')}
-              >
-                <ClipboardCopy className="w-4 h-4" />
-              </Button>
-              <Button
-                size="default"
-                onClick={() => onCopyFamilyClick(meal.type)}
-                title={t('diary.copyFamilyTitle', 'Copy Food with Family')}
-              >
-                <Users className="w-4 h-4" />
-              </Button>
-              <Button
-                size="default"
-                onClick={handleCopyFromYesterday}
-                title={t(
-                  'diary.copyAllFromYesterday',
-                  'Copy all from yesterday'
-                )}
-              >
-                <History className="w-4 h-4" />
-              </Button>
-              <Button
-                size="default"
-                onClick={() => onConvertToMealClick(meal.type)}
-                title={t(
-                  'mealCreation.convertToMeal',
-                  'Create Meal from Diary'
-                )}
-              >
-                <PlusCircle className="w-4 h-4" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="default"
+                    aria-label={t(
+                      'mealCard.moreActions',
+                      'More for {{mealName}}',
+                      {
+                        mealName: meal.name,
+                      }
+                    )}
+                    title={t('mealCard.moreActions', 'More for {{mealName}}', {
+                      mealName: meal.name,
+                    })}
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-56">
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    disabled={timeRows.length === 0}
+                    onSelect={() => setTimesOpen(true)}
+                  >
+                    <Clock className="mr-2 h-4 w-4" />
+                    {t('mealCard.setTimes', 'Set times…')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    onSelect={handleCopyFromYesterday}
+                  >
+                    <History className="mr-2 h-4 w-4" />
+                    {t('diary.copyAllFromYesterday', 'Copy all from yesterday')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    onSelect={() => onCopyClick(meal.type)}
+                  >
+                    <ClipboardCopy className="mr-2 h-4 w-4" />
+                    {t('mealCard.copyToDay', 'Copy to another day…')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    onSelect={() => onCopyFamilyClick(meal.type)}
+                  >
+                    <Users className="mr-2 h-4 w-4" />
+                    {t('diary.copyFamilyTitle', 'Copy Food with Family')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    onSelect={() => onConvertToMealClick(meal.type)}
+                  >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    {t('mealCreation.convertToMeal', 'Create Meal from Diary')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          {meal.entries.length === 0 ? (
-            plannedItems.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                {t('foodDiary.noFoodsAddedYet', 'No foods added yet')}
-              </div>
-            ) : (
-              <PlannedMealList {...plannedListProps} />
-            )
+          {reorder.rows.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              {t('foodDiary.noFoodsAddedYet', 'No foods added yet')}
+            </div>
           ) : (
             <>
               <DndContext
@@ -559,8 +619,31 @@ const MealCard = ({
                   strategy={verticalListSortingStrategy}
                 >
                   <div className="space-y-3">
-                    {reorder.entries.map((item) => {
-                      // Changed entry to item
+                    {reorder.rows.map((row) => {
+                      const reorderHandleLabel = t(
+                        'diary.reorder.handle',
+                        'Reorder {{name}}',
+                        { name: row.name }
+                      );
+                      if (row.type === 'planned') {
+                        return (
+                          <SortableRow
+                            key={row.key}
+                            id={row.key}
+                            handleLabel={reorderHandleLabel}
+                            disabled={reorder.isSaving}
+                          >
+                            {(handle) => (
+                              <PlannedMealRow
+                                {...plannedRowProps}
+                                item={row.item}
+                                handle={canReorder ? handle : undefined}
+                              />
+                            )}
+                          </SortableRow>
+                        );
+                      }
+                      const item = row.entry;
                       const entryNutrition = getEntryNutrition(item);
                       const isFoodEntryMeal =
                         'foods' in item && 'entry_date' in item; // More robust check for FoodEntryMeal
@@ -666,21 +749,17 @@ const MealCard = ({
                         .filter((nutrient) => nutrient !== 'calories')
                         .slice(0, MOBILE_ENTRY_NUTRIENT_LIMIT);
 
-                      const reorderHandleLabel = t(
-                        'diary.reorder.handle',
-                        'Reorder {{name}}',
-                        { name: entryName ?? '' }
-                      );
                       const timeChipLabel = t(
-                        'diary.reorder.changeTimes',
-                        'Change times in this meal'
+                        'diary.editTimeNamed',
+                        'Edit {{name}}',
+                        { name: entryName ?? '' }
                       );
 
                       if (isMobile) {
                         return (
                           <SortableRow
-                            key={mealEntryKey(item)}
-                            id={mealEntryKey(item)}
+                            key={row.key}
+                            id={row.key}
                             handleLabel={reorderHandleLabel}
                             disabled={reorder.isSaving}
                           >
@@ -714,7 +793,7 @@ const MealCard = ({
                                           <span aria-hidden="true">&bull;</span>
                                           <button
                                             type="button"
-                                            onClick={reorder.openRetime}
+                                            onClick={() => onEditEntry(item)}
                                             title={timeChipLabel}
                                             aria-label={`${formatTimeOfDayString(item.entry_time, timeFormat)}, ${timeChipLabel}`}
                                             className="rounded font-medium text-blue-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
@@ -895,8 +974,8 @@ const MealCard = ({
 
                       return (
                         <SortableRow
-                          key={mealEntryKey(item)}
-                          id={mealEntryKey(item)}
+                          key={row.key}
+                          id={row.key}
                           handleLabel={reorderHandleLabel}
                           disabled={reorder.isSaving}
                         >
@@ -954,7 +1033,7 @@ const MealCard = ({
                                   {item.entry_time && (
                                     <button
                                       type="button"
-                                      onClick={reorder.openRetime}
+                                      onClick={() => onEditEntry(item)}
                                       title={timeChipLabel}
                                       aria-label={`${formatTimeOfDayString(item.entry_time, timeFormat)}, ${timeChipLabel}`}
                                       className="w-fit text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full dark:bg-blue-900/30 dark:text-blue-300 font-medium hover:bg-blue-100 dark:hover:bg-blue-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1097,79 +1176,95 @@ const MealCard = ({
                 </SortableContext>
               </DndContext>
 
-              {plannedItems.length > 0 && (
-                <PlannedMealList {...plannedListProps} className="mt-3" />
+              {plannedItems.length > 1 && (
+                <div className="mt-3">
+                  <PlannedSubtotal
+                    items={plannedItems}
+                    energyUnit={energyUnit}
+                    convertEnergy={convertEnergy}
+                  />
+                </div>
               )}
 
-              <div className="space-y-3 mt-3">
-                <Separator />
+              {meal.entries.length > 0 && (
+                <div className="space-y-3 mt-3">
+                  <Separator />
 
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-2 gap-4">
-                  <span className="font-semibold dark:text-slate-300">
-                    {t('mealCard.mealTotal', {
-                      mealName: t(`common.${meal.type}`, meal.name),
-                      defaultValue: `${meal.name} Total:`,
-                    })}
-                  </span>
-                  <div
-                    className="grid gap-x-2 gap-y-2 text-xs sm:text-sm w-full sm:w-[35%] sm:ml-auto"
-                    style={{
-                      gridTemplateColumns: `repeat(auto-fit, minmax(${isMobile ? '40px' : '60px'}, 1fr))`,
-                    }}
-                  >
-                    {visibleNutrientsForGrid.map((nutrient) => {
-                      const metadata = getNutrientMetadata(
-                        nutrient,
-                        customNutrients
-                      );
-                      const val = totals[nutrient as keyof MealTotals];
-                      const value =
-                        (typeof val === 'number' || typeof val === 'string'
-                          ? val
-                          : totals.custom_nutrients?.[nutrient]) ?? 0;
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-2 gap-4">
+                    <span className="font-semibold dark:text-slate-300">
+                      {t('mealCard.mealTotal', {
+                        mealName: t(`common.${meal.type}`, meal.name),
+                        defaultValue: `${meal.name} Total:`,
+                      })}
+                    </span>
+                    <div
+                      className="grid gap-x-2 gap-y-2 text-xs sm:text-sm w-full sm:w-[35%] sm:ml-auto"
+                      style={{
+                        gridTemplateColumns: `repeat(auto-fit, minmax(${isMobile ? '40px' : '60px'}, 1fr))`,
+                      }}
+                    >
+                      {visibleNutrientsForGrid.map((nutrient) => {
+                        const metadata = getNutrientMetadata(
+                          nutrient,
+                          customNutrients
+                        );
+                        const val = totals[nutrient as keyof MealTotals];
+                        const value =
+                          (typeof val === 'number' || typeof val === 'string'
+                            ? val
+                            : totals.custom_nutrients?.[nutrient]) ?? 0;
 
-                      const displayValue =
-                        nutrient === 'calories'
-                          ? Math.round(
-                              convertEnergy(Number(value), 'kcal', energyUnit)
-                            ).toString()
-                          : formatNutrientValue(
-                              nutrient,
-                              value,
-                              customNutrients
-                            );
+                        const displayValue =
+                          nutrient === 'calories'
+                            ? Math.round(
+                                convertEnergy(Number(value), 'kcal', energyUnit)
+                              ).toString()
+                            : formatNutrientValue(
+                                nutrient,
+                                value,
+                                customNutrients
+                              );
 
-                      const unitDisplay =
-                        nutrient === 'calories'
-                          ? getEnergyUnitString(energyUnit)
-                          : metadata.unit;
+                        const unitDisplay =
+                          nutrient === 'calories'
+                            ? getEnergyUnitString(energyUnit)
+                            : metadata.unit;
 
-                      return (
-                        <div
-                          key={nutrient}
-                          className="text-center min-w-[40px]"
-                        >
-                          <div className={`font-bold ${metadata.color}`}>
-                            {displayValue} {unitDisplay}
+                        return (
+                          <div
+                            key={nutrient}
+                            className="text-center min-w-[40px]"
+                          >
+                            <div className={`font-bold ${metadata.color}`}>
+                              {displayValue} {unitDisplay}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {t(metadata.label, metadata.defaultLabel)}
+                            </div>
                           </div>
-                          <div className="text-xs text-gray-500">
-                            {t(metadata.label, metadata.defaultLabel)}
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </CardContent>
       </Card>
 
-      <MealRetimeDialog
+      <MealTimesDialog
+        open={timesOpen}
         mealName={meal.name}
+        rows={timeRows}
         timeFormat={timeFormat}
-        {...reorder.retimeDialog}
+        onClose={() => setTimesOpen(false)}
+      />
+
+      <PlannedItemEditDialog
+        item={editingPlanned}
+        date={selectedDate}
+        onClose={() => setEditingPlanned(null)}
       />
 
       <CopyFoodEntryDialog

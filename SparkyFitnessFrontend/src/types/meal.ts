@@ -150,6 +150,8 @@ export interface FoodEntryMeal {
   meal_type: string;
   entry_date: string;
   entry_time?: string | null;
+  /** Place in the meal's stored order; null when it has none. */
+  sort_order?: number | null;
   /** When the entry was logged; orders entries that share a time. */
   created_at?: string;
   name: string;

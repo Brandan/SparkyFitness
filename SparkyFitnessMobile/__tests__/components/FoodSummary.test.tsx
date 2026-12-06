@@ -15,9 +15,19 @@ jest.mock('../../src/components/Icon', () => {
 });
 
 jest.mock('../../src/components/SwipeableFoodRow', () => {
-  const { View } = require('react-native');
-  return { __esModule: true, default: () => <View testID="food-row" /> };
+  const { Text } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ entry }: { entry: { food_name?: string } }) => (
+      <Text testID="food-row">{entry.food_name ?? ''}</Text>
+    ),
+  };
 });
+
+const mockSetOrder = jest.fn();
+jest.mock('../../src/hooks/usePlannedMeals', () => ({
+  useSetMealOrder: () => ({ mutate: mockSetOrder, isPending: false }),
+}));
 
 jest.mock('../../src/components/PlannedMealRows', () => {
   const { Text } = require('react-native');
@@ -27,9 +37,10 @@ jest.mock('../../src/components/PlannedMealRows', () => {
       items.some((i) => typeof i.calories === 'number')
         ? items.reduce((sum, i) => sum + (i.calories ?? 0), 0)
         : null,
-    default: ({ items }: { items: { name: string }[] }) => (
-      <Text testID="planned-rows">{items.map((i) => i.name).join(',')}</Text>
+    PlannedMealRow: ({ item }: { item: { name: string } }) => (
+      <Text testID="planned-rows">{item.name}</Text>
     ),
+    PlannedAddAllButton: () => null,
   };
 });
 
@@ -95,8 +106,9 @@ const mealTypes: MealType[] = [
 const entry = (
   id: string,
   meal_type_id: string,
-  meal_type: string
-): FoodEntry => ({ id, meal_type_id, meal_type }) as FoodEntry;
+  meal_type: string,
+  extra: Partial<FoodEntry> = {}
+): FoodEntry => ({ id, meal_type_id, meal_type, ...extra }) as FoodEntry;
 
 describe('FoodSummary', () => {
   it('renders custom meal types as their own sections (not merged into Other)', () => {
@@ -319,6 +331,84 @@ describe('FoodSummary', () => {
 
       fireEvent.press(view.getByText('Breakfast'));
       expect(onPressMealType).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('meal order', () => {
+    it('places a planned item between logged ones by its stored place', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('a', 'sys-b', 'breakfast', {
+              food_name: 'Oats',
+              sort_order: 0,
+            }),
+            entry('b', 'sys-b', 'breakfast', {
+              food_name: 'Coffee',
+              sort_order: 2,
+            }),
+          ]}
+          mealTypes={mealTypes}
+          planned={{
+            items: [
+              {
+                ...planned('Berries', 'sys-b'),
+                template_id: null,
+                item_key: 'p1',
+                sort_order: 1,
+              } as PlannedMealItem,
+            ],
+            date: '2026-10-24',
+          }}
+        />
+      );
+      const texts = view
+        .getAllByText(/Oats|Berries|Coffee/)
+        .map((node) => node.props.children);
+      expect(texts).toEqual(['Oats', 'Berries', 'Coffee']);
+    });
+
+    it('moves a row down in Reorder mode and saves the whole order', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('a', 'sys-b', 'breakfast', { food_name: 'Oats' }),
+          ]}
+          mealTypes={mealTypes}
+          planned={{
+            items: [planned('Berries', 'sys-b')],
+            date: '2026-10-24',
+          }}
+        />
+      );
+      fireEvent.press(view.getByText('Reorder'));
+      fireEvent.press(view.getByLabelText('Move Oats down'));
+      expect(mockSetOrder).toHaveBeenCalledWith(
+        {
+          date: '2026-10-24',
+          meal_type_id: 'sys-b',
+          rows: [
+            { kind: 'planItem', template_id: 't1', item_key: 'Berries' },
+            { kind: 'foodEntry', id: 'a' },
+          ],
+        },
+        expect.any(Object)
+      );
+      const texts = view
+        .getAllByText(/^(Oats|Berries)$/)
+        .map((node) => node.props.children);
+      expect(texts).toEqual(['Berries', 'Oats']);
+    });
+
+    it('offers no Reorder for a single row', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={[entry('a', 'sys-b', 'breakfast')]}
+          mealTypes={mealTypes}
+          planned={{ items: [], date: '2026-10-24' }}
+        />
+      );
+      expect(view.queryByText('Reorder')).toBeNull();
     });
   });
 });

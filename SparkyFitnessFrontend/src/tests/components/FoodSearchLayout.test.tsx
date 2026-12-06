@@ -109,7 +109,7 @@ jest.mock('@/hooks/Foods/useAllProvidersFoodSearch.ts', () => ({
 jest.mock('@/hooks/Diary/useFoodEntries', () => ({
   useCopyFoodEntriesFromYesterdayMutation: () => ({ mutateAsync: jest.fn() }),
   useCopyFoodEntryItemMutation: () => ({ mutate: jest.fn() }),
-  useSetFoodEntryTimesMutation: () => ({ mutate: jest.fn(), isPending: false }),
+  useSetMealOrderMutation: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 jest.mock('@/api/Foods/foodService', () => ({
   searchBarcodeV2: jest.fn(),

@@ -21,6 +21,9 @@ export interface FoodEntry {
   brand_name?: string;
   entry_date: string;
   entry_time?: string | null;
+  /** Place in the meal's stored order; null when it has none (sorts by time). */
+  sort_order?: number | null;
+  created_at?: string;
   meal_plan_template_id?: string;
   serving_size: number;
   serving_unit?: string;

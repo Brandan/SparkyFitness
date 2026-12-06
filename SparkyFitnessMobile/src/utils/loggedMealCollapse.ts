@@ -29,6 +29,8 @@ export function loggedMealToFoodEntry(meal: FoodEntryMeal): FoodEntry {
     unit: meal.unit,
     entry_date: meal.entry_date,
     entry_time: meal.entry_time,
+    sort_order: meal.sort_order ?? null,
+    created_at: meal.created_at ?? undefined,
     food_name: meal.name,
     // The meal's photos ride along under the food-entry names, so diary rows,
     // the lightbox and `diaryEntryImages` show them like a food's photos.

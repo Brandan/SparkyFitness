@@ -78,6 +78,8 @@ const plannedItem = {
   calories: 420,
   nutrition: null,
   images: ['/uploads/food/eggs.jpg'],
+  sort_order: null,
+  entry_time: null,
 };
 
 const body = { template_id: templateId, date: day, item_key: itemKey };
@@ -273,6 +275,9 @@ describe('plannedMealService', () => {
       status: 'planned' as const,
       food_entry_id: null,
       food_entry_meal_id: null,
+      sort_order: null,
+      entry_time: null,
+      source_template_id: null,
     };
     const oneOffBody = { template_id: null, date: day, item_key: itemId };
 
@@ -470,6 +475,9 @@ describe('plannedMealService', () => {
       status: 'planned' as const,
       food_entry_id: null,
       food_entry_meal_id: null,
+      sort_order: null,
+      entry_time: null,
+      source_template_id: null,
     };
     const listed = {
       ...plannedItem,

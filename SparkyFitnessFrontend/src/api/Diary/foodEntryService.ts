@@ -1,8 +1,10 @@
 import type {
-  FoodEntryTimeChange,
   FoodPhotoLogRequest,
   FoodPhotoLogResponse,
+  FoodEntryTimeChange,
   SetFoodEntryTimesResponse,
+  SetMealOrderBody,
+  SetMealOrderResponse,
 } from '@workspace/shared';
 import { apiCall } from '../api';
 import { buildImageFormData } from '../imageRequest';
@@ -246,15 +248,22 @@ export const updateFoodEntryMeal = async (
 };
 
 // Sets only the time of several logged foods and meals, in one transaction.
-// The diary orders a meal by time, so this is how a meal gets reordered.
+// Used to set a whole meal's times at once; it never changes the order.
 export const setFoodEntryTimes = async (
   entries: FoodEntryTimeChange[]
 ): Promise<SetFoodEntryTimesResponse> => {
-  const response = await apiCall('/food-entries/times', {
+  return await apiCall('/food-entries/times', {
     method: 'PUT',
     body: { entries },
   });
-  return response;
+};
+
+// Stores the order of one diary meal: logged and planned rows together.
+// Only positions change, never anyone's time.
+export const setMealOrder = async (
+  body: SetMealOrderBody
+): Promise<SetMealOrderResponse> => {
+  return await apiCall('/food-entries/order', { method: 'PUT', body });
 };
 
 export const getFoodEntryMealWithComponents = async (

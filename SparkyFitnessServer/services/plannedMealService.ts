@@ -3,16 +3,25 @@ import type {
   AddedPlannedMeal,
   CreatePlannedFoodBody,
   CreatePlannedMealBody,
-  UpdatePlannedFoodBody,
+  EditPlanItemBody,
+  PlannedItemChanges,
   PlannedMealActionBody,
   PlannedMealItem,
   PlannedMealRestoreBody,
+  SetMealOrderBody,
+  SetMealOrderResponse,
 } from '@workspace/shared';
 import { createFoodEntriesFromTemplate } from '../models/foodTemplate.js';
 import { createFoodEntry } from '../models/foodEntry.js';
 import { setFoodEntryTimes } from '../models/foodEntryTimeRepository.js';
 import plannedFoodItemRepository from '../models/plannedFoodItemRepository.js';
 import plannedMealRepository from '../models/plannedMealRepository.js';
+import {
+  MealOrderRowMissingError,
+  placeLoggedRow,
+  setMealPositions,
+  type MealOrderPosition,
+} from '../models/mealOrderRepository.js';
 import { clearUserTdeeCache } from './AdaptiveTdeeService.js';
 import { ValidationError } from '../utils/errors.js';
 
@@ -64,7 +73,7 @@ async function addPlannedOneOff(
     const written = await plannedFoodItemRepository.addMealToDiary(
       userId,
       item,
-      body.entry_time ?? null
+      item.entry_time ?? body.entry_time ?? null
     );
     if (!written) {
       throw new ValidationError('Nothing to add: the planned item is empty.');
@@ -85,11 +94,16 @@ async function addPlannedOneOff(
       quantity: item.quantity,
       unit: item.unit,
       entry_date: item.plan_date,
-      entry_time: body.entry_time ?? null,
+      // The planned time when there is one, else when it was added.
+      entry_time: item.entry_time ?? body.entry_time ?? null,
     },
     userId
   );
   try {
+    // The entry takes the planned item's place in the meal.
+    if (item.sort_order !== null) {
+      await placeLoggedRow(userId, 'foodEntry', entry.id, item.sort_order);
+    }
     await plannedFoodItemRepository.setStatus(
       userId,
       item.id,
@@ -248,11 +262,11 @@ async function createPlannedMeal(
   return requireOneOff(userId, record.id, record.plan_date);
 }
 
-/** Changes the quantity, serving or meal of a still-planned one-off food or meal. */
+/** Changes the amount, serving, meal, day or time of a still-planned one-off food or meal. */
 async function updatePlannedFood(
   userId: string,
   id: string,
-  patch: UpdatePlannedFoodBody
+  patch: PlannedItemChanges
 ): Promise<PlannedMealItem> {
   const current = await plannedFoodItemRepository.getById(userId, id);
   if (!current || current.status !== 'planned') {
@@ -282,6 +296,146 @@ async function updatePlannedFood(
   const updated = await plannedFoodItemRepository.update(userId, id, patch);
   if (!updated) throw new PlannedMealNotFoundError();
   return requireOneOff(userId, updated.id, updated.plan_date);
+}
+
+/**
+ * Changes a meal plan's item on one day only: the item is replaced on that
+ * day by a one-off copy with the changes, and the plan is left alone.
+ */
+async function editPlanItem(
+  userId: string,
+  body: EditPlanItemBody
+): Promise<PlannedMealItem> {
+  const item = await requirePlannedItem(userId, body);
+  const { changes } = body;
+  const mealTypeId = changes.meal_type_id ?? item.meal_type_id;
+  if (item.meal_id) {
+    if (changes.variant_id) {
+      throw new ValidationError('A saved meal has no serving to change.');
+    }
+    if (!(await plannedFoodItemRepository.mealTypeExists(userId, mealTypeId))) {
+      throw new ValidationError('Unknown meal.');
+    }
+  } else {
+    await assertUsable(
+      userId,
+      mealTypeId,
+      item.food_id ?? '',
+      changes.variant_id ?? item.variant_id ?? ''
+    );
+  }
+  const record = await plannedFoodItemRepository.replacePlanItemWithCopy(
+    userId,
+    { templateId: body.template_id, date: body.date, itemKey: body.item_key },
+    {
+      plan_date: changes.date ?? body.date,
+      meal_type_id: mealTypeId,
+      food_id: item.meal_id ? null : item.food_id,
+      variant_id: item.meal_id ? null : (changes.variant_id ?? item.variant_id),
+      meal_id: item.meal_id,
+      quantity: changes.quantity ?? item.quantity,
+      unit: changes.unit ?? item.unit,
+      entry_time: changes.entry_time ?? null,
+      sort_order: null,
+    }
+  );
+  if (!record) throw new PlannedMealNotFoundError();
+  return requireOneOff(userId, record.id, record.plan_date);
+}
+
+const planItemIdentity = (templateId: string, itemKey: string) =>
+  `${templateId}|${itemKey}`;
+
+/**
+ * Stores the order of one diary meal, logged and planned rows together.
+ * Plan items at the bottom that are still in plan order keep no place (they
+ * already sort there); a plan item moved anywhere else becomes a one-off copy
+ * in that place, since plan items are worked out afresh each day.
+ */
+async function setMealOrder(
+  ownerUserId: string,
+  actingUserId: string,
+  body: SetMealOrderBody
+): Promise<SetMealOrderResponse> {
+  const { rows } = body;
+  const planned = await getPlannedMeals(ownerUserId, body.date);
+  const planItems = new Map<string, { item: PlannedMealItem; index: number }>();
+  planned.forEach((item, index) => {
+    if (item.template_id !== null) {
+      planItems.set(planItemIdentity(item.template_id, item.item_key), {
+        item,
+        index,
+      });
+    }
+  });
+  const planItemFor = (row: SetMealOrderBody['rows'][number]) => {
+    if (row.kind !== 'planItem') return null;
+    const found = planItems.get(
+      planItemIdentity(row.template_id, row.item_key)
+    );
+    if (!found || found.item.meal_type_id !== body.meal_type_id) {
+      throw new MealOrderRowMissingError();
+    }
+    return found;
+  };
+
+  // Trailing plan items still in plan order need no stored place.
+  let placedCount = rows.length;
+  let nextIndex = Number.POSITIVE_INFINITY;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const found = planItemFor(rows[i]!);
+    if (!found || found.index >= nextIndex) break;
+    nextIndex = found.index;
+    placedCount = i;
+  }
+
+  const positions: MealOrderPosition[] = [];
+  const copies: { row: number; item: PlannedMealItem }[] = [];
+  rows.slice(0, placedCount).forEach((row, index) => {
+    const found = planItemFor(row);
+    if (found) copies.push({ row: index, item: found.item });
+    else if (row.kind !== 'planItem') {
+      positions.push({ kind: row.kind, id: row.id, sort_order: index });
+    }
+  });
+
+  // Logged and one-off rows first: if one is gone, no copy is made.
+  if (positions.length > 0) {
+    await setMealPositions(
+      ownerUserId,
+      actingUserId,
+      body.date,
+      body.meal_type_id,
+      positions
+    );
+  }
+
+  const replaced: SetMealOrderResponse['replaced'] = [];
+  for (const { row, item } of copies) {
+    const templateId = item.template_id as string;
+    const record = await plannedFoodItemRepository.replacePlanItemWithCopy(
+      ownerUserId,
+      { templateId, date: body.date, itemKey: item.item_key },
+      {
+        plan_date: body.date,
+        meal_type_id: item.meal_type_id,
+        food_id: item.food_id,
+        variant_id: item.variant_id,
+        meal_id: item.meal_id,
+        quantity: item.quantity,
+        unit: item.unit,
+        entry_time: null,
+        sort_order: row,
+      }
+    );
+    if (!record) throw new MealOrderRowMissingError();
+    replaced.push({
+      template_id: templateId,
+      item_key: item.item_key,
+      id: record.id,
+    });
+  }
+  return { replaced };
 }
 
 async function assertUsable(
@@ -323,6 +477,8 @@ export {
   createPlannedFood,
   createPlannedMeal,
   updatePlannedFood,
+  editPlanItem,
+  setMealOrder,
 };
 export default {
   getPlannedMeals,
@@ -332,4 +488,6 @@ export default {
   createPlannedFood,
   createPlannedMeal,
   updatePlannedFood,
+  editPlanItem,
+  setMealOrder,
 };

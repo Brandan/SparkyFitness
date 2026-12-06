@@ -28,6 +28,7 @@ import {
   type CopyFoodEntriesToUserPayload,
   importFoodDiaryEntriesFromCsv,
   setFoodEntryTimes,
+  setMealOrder,
 } from '@/api/Diary/foodEntryService';
 import type { FoodDiaryImportRow, FoodDiaryImportScope } from '@/types/diary';
 
@@ -36,7 +37,10 @@ import { foodEntryKeys, foodEntryMealKeys } from '@/api/keys/diary';
 import type { FoodEntry } from '@/types/food';
 import type { FoodEntryMeal } from '@/types/meal';
 import i18n from '@/i18n';
-import { useFoodEntryInvalidation } from '../useInvalidateKeys';
+import {
+  useDiaryInvalidation,
+  useFoodEntryInvalidation,
+} from '../useInvalidateKeys';
 import { FoodEntryUpdateData } from '@/types/diary';
 
 export const useFoodEntries = (date: string) => {
@@ -138,8 +142,8 @@ export const useUpdateFoodEntryMutation = () => {
 };
 
 /**
- * Re-times logged foods and meals (how the diary reorders a meal). No success
- * toast: the caller shows its own with an Undo.
+ * Sets the times of several logged foods and meals at once. No success toast:
+ * the caller shows its own with an Undo.
  */
 export const useSetFoodEntryTimesMutation = () => {
   const invalidate = useFoodEntryInvalidation();
@@ -147,6 +151,26 @@ export const useSetFoodEntryTimesMutation = () => {
 
   return useMutation({
     mutationFn: setFoodEntryTimes,
+    onSettled: () => invalidate(),
+    meta: {
+      errorMessage: t(
+        'diary.mealTimes.error',
+        'Could not change the times. Nothing was changed.'
+      ),
+    },
+  });
+};
+
+/**
+ * Stores the order of one diary meal, logged and planned rows together. No
+ * success toast: the caller shows its own with an Undo.
+ */
+export const useSetMealOrderMutation = () => {
+  const invalidate = useDiaryInvalidation();
+  const { t } = useTranslation();
+
+  return useMutation({
+    mutationFn: setMealOrder,
     onSettled: () => invalidate(),
     meta: {
       errorMessage: t(

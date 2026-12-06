@@ -1,14 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type {
+  PlannedItemChanges,
+  PlannedMealItem,
   PlannedMealActionBody,
-  UpdatePlannedFoodBody,
 } from '@workspace/shared';
 import {
   addPlannedMeal,
   createPlannedFood,
   createPlannedMeal,
   updatePlannedFood,
+  editPlanItem,
   getPlannedMeals,
   restorePlannedMeal,
   skipPlannedMeal,
@@ -103,12 +105,31 @@ export const useCreatePlannedMealMutation = () => {
   });
 };
 
-export const useUpdatePlannedFoodMutation = () => {
+/**
+ * Changes a planned item: a one-off directly, a meal plan's item for that day
+ * only (it becomes a one-off copy; the plan stays as it is).
+ */
+export const useEditPlannedItemMutation = () => {
   const { t } = useTranslation();
   const invalidateDiary = useDiaryInvalidation();
   return useMutation({
-    mutationFn: ({ id, ...body }: UpdatePlannedFoodBody & { id: string }) =>
-      updatePlannedFood(id, body),
+    mutationFn: ({
+      item,
+      date,
+      changes,
+    }: {
+      item: PlannedMealItem;
+      date: string;
+      changes: PlannedItemChanges;
+    }) =>
+      item.template_id === null
+        ? updatePlannedFood(item.item_key, changes)
+        : editPlanItem({
+            template_id: item.template_id,
+            date,
+            item_key: item.item_key,
+            changes,
+          }),
     onSuccess: invalidateDiary,
     meta: {
       errorMessage: t(
