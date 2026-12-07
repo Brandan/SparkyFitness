@@ -8343,9 +8343,14 @@
       "goal": "Goal: {{calories}} kcal · {{macros}}",
       "macros": "P {{protein}}g · C {{carbs}}g · F {{fat}}g",
       "fromMacros": "Macros add up to {{calories}} kcal",
+      "fromMacrosOff": "Macros add up to {{calories}} kcal, doesn't match the goal",
       "meals": "Meals: {{calories}} kcal ({{percent}}%)",
       "mealsOff": "Meals: {{calories}} kcal ({{percent}}%), must be 100%",
       "was": "Was: {{calories}} kcal · {{macros}}"
+    },
+    "macroCalories": {
+      "mismatch": "Doesn't match your macros, which add up to {{amount}} {{unit}}",
+      "useMacros": "Set to {{amount}} {{unit}}"
     }
   },
   "reports": {

@@ -15,6 +15,11 @@ import { Separator } from '@/components/ui/separator';
 
 import { DEFAULT_GOALS, NUTRIENT_CONFIG } from '@/constants/goals';
 import { CENTRAL_NUTRIENT_CONFIG } from '@/constants/nutrients';
+import { checkMacroCalories } from '@workspace/shared';
+import {
+  MacroCalorieHint,
+  MACRO_MISMATCH_INPUT_CLASS,
+} from '@/pages/Goals/MacroCalorieHint';
 import { WaterAndExerciseFields } from './WaterAndExerciseFields';
 import { NutrientInput } from './NutrientInput';
 import { usePreferences } from '@/contexts/PreferencesContext';
@@ -178,6 +183,11 @@ export const GoalPresetDialog = ({
   }, [formData, visibleMeals]);
 
   if (!formData) return null;
+  // In percentages the grams follow calories, so only grams can disagree.
+  const macroCalorieCheck =
+    macroInputType === 'grams'
+      ? checkMacroCalories(formData.calories, formData)
+      : null;
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -232,6 +242,12 @@ export const GoalPresetDialog = ({
                 </Label>
                 <NumericInput
                   step={1}
+                  aria-invalid={macroCalorieCheck?.mismatched || undefined}
+                  className={
+                    macroCalorieCheck?.mismatched
+                      ? MACRO_MISMATCH_INPUT_CLASS
+                      : undefined
+                  }
                   value={Math.round(
                     convertEnergy(formData.calories, 'kcal', energyUnit)
                   )}
@@ -274,6 +290,18 @@ export const GoalPresetDialog = ({
                   />
                 </div>
               ))}
+              {macroCalorieCheck && (
+                <div className="col-span-full">
+                  <MacroCalorieHint
+                    check={macroCalorieCheck}
+                    onUseMacroCalories={(kcal) =>
+                      setFormData((prev) =>
+                        prev ? { ...prev, calories: kcal } : prev
+                      )
+                    }
+                  />
+                </div>
+              )}
             </div>
             {macroInputType === 'percentages' && (
               <>

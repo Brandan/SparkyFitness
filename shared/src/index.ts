@@ -181,6 +181,7 @@ export * from './utils/timezone.ts';
 export * from './utils/calendar.ts';
 export * from './utils/mealPlanDays.ts';
 export * from './utils/plannedNutrition.ts';
+export * from './utils/macroCalories.ts';
 export * from './utils/entryTime.ts';
 export * from './utils/mealRowOrder.ts';
 export * from './utils/hydrationExample.ts';

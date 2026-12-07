@@ -6,7 +6,7 @@ import MealPercentageManager from '@/components/MealPercentageManager';
 import { Separator } from '@/components/ui/separator';
 
 import { NUTRIENT_CONFIG } from '@/constants/goals';
-import { NON_GOAL_NUTRIENT_KEYS } from '@workspace/shared';
+import { NON_GOAL_NUTRIENT_KEYS, checkMacroCalories } from '@workspace/shared';
 import { NutrientInput } from './NutrientInput';
 import { usePreferences } from '@/contexts/PreferencesContext';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,10 @@ import { useNutrientAutoCalculate } from '@/hooks/Goals/useNutrientAutoCalculate
 import { NutrientAutoCalculate } from './NutrientAutoCalculate';
 import { AutoCalculateToolbar } from './AutoCalculateToolbar';
 import { CalorieCyclingGoalHint } from '@/components/CalorieCyclingGoalHint';
+import {
+  MacroCalorieHint,
+  MACRO_MISMATCH_INPUT_CLASS,
+} from './MacroCalorieHint';
 import { useCalorieCyclingForDay } from '@/hooks/Goals/useCalorieCyclingActive';
 
 const calculateGrams = (
@@ -122,6 +126,12 @@ export const DailyGoals = ({
   }, [goals, macroInputType]);
 
   const isMacroValid = Math.round(currentMacroTotal) === 100;
+
+  // In percentages the grams follow calories, so only grams can disagree.
+  const macroCalorieCheck =
+    macroInputType === 'grams'
+      ? checkMacroCalories(goals.calories, goals)
+      : null;
 
   const handleApplySelected = () => {
     applySelected((updates) => setGoals((prev) => ({ ...prev, ...updates })));
@@ -225,6 +235,12 @@ export const DailyGoals = ({
               <NumericInput
                 id="calories"
                 step={1}
+                aria-invalid={macroCalorieCheck?.mismatched || undefined}
+                className={
+                  macroCalorieCheck?.mismatched
+                    ? MACRO_MISMATCH_INPUT_CLASS
+                    : undefined
+                }
                 value={Math.round(
                   convertEnergy(goals.calories, 'kcal', energyUnit)
                 )}
@@ -235,6 +251,14 @@ export const DailyGoals = ({
                   }))
                 }
               />
+              {macroCalorieCheck && (
+                <MacroCalorieHint
+                  check={macroCalorieCheck}
+                  onUseMacroCalories={(kcal) =>
+                    setGoals((prev) => ({ ...prev, calories: kcal }))
+                  }
+                />
+              )}
               <CalorieCyclingGoalHint
                 calories={goals.calories}
                 day={today}
