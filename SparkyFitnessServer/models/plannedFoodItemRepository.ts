@@ -120,7 +120,7 @@ async function getOpenItemsForDay(
          m.images AS meal_images,
          p.sort_order,
          to_char(p.entry_time, 'HH24:MI') AS entry_time,
-         src.name AS source_template_name
+         src.plan_name AS source_template_name
        FROM planned_food_items p
        LEFT JOIN meal_plan_templates src ON src.id = p.source_template_id
        LEFT JOIN foods f ON f.id = p.food_id
