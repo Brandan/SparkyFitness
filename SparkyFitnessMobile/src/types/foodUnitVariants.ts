@@ -46,6 +46,9 @@ export interface EquivalentUnit {
   serving_unit: string;
   _clientKey?: string;
   _sizeText?: string;
+  // True when the size was filled in by converting the serving amount (g → oz),
+  // false once the user types a size. Unset for rows loaded from the server.
+  _autoSize?: boolean;
 }
 
 export type FoodUnitSelectionResult =
