@@ -21,6 +21,9 @@ jest.mock('@/hooks/Diary/useMealTypes', () => ({
   }),
 }));
 jest.mock('@/pages/Foods/CopyDayDialog', () => () => null);
+jest.mock('@/hooks/Goals/useGoals', () => ({
+  useDailyGoalsRange: () => ({ data: undefined }),
+}));
 
 // handleEditAssignment fetches the food by id before reopening the unit
 // selector; without this, "Edit quantity" silently fails to open in tests.

@@ -2,13 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-
-export interface DailyTotals {
-  totalCalories: number;
-  totalProtein: number;
-  totalCarbs: number;
-  totalFat: number;
-}
+import PlanMacroReadout, {
+  type DailyTotals,
+  type PlanGoals,
+} from './PlanMacroReadout';
 
 export interface DayLinkBarSummary {
   mode: 'none' | 'single' | 'average';
@@ -18,6 +15,8 @@ export interface DayLinkBarSummary {
   count?: number;
   /** Absent when mode === 'none'. */
   totals?: DailyTotals;
+  /** Goals for the same scope (one day, or averaged); absent while loading. */
+  goals?: PlanGoals;
 }
 
 interface DayLinkBarProps {
@@ -32,36 +31,6 @@ interface DayLinkBarProps {
 }
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
-
-const MacroReadout = ({
-  totals,
-  energyText,
-}: {
-  totals: DailyTotals;
-  energyText: (kcal: number) => string;
-}) => {
-  const { t } = useTranslation();
-  return (
-    <span className="flex flex-wrap items-center gap-3">
-      <span className="font-medium">{energyText(totals.totalCalories)}</span>
-      <span className="text-blue-500">
-        {t('mealPlanTemplateForm.pTotalProteing', 'P: {{totalProtein}}g', {
-          totalProtein: totals.totalProtein.toFixed(1),
-        })}
-      </span>
-      <span className="text-green-500">
-        {t('mealPlanTemplateForm.cTotalCarbsg', 'C: {{totalCarbs}}g', {
-          totalCarbs: totals.totalCarbs.toFixed(1),
-        })}
-      </span>
-      <span className="text-yellow-500">
-        {t('mealPlanTemplateForm.fTotalFatg', 'F: {{totalFat}}g', {
-          totalFat: totals.totalFat.toFixed(1),
-        })}
-      </span>
-    </span>
-  );
-};
 
 /** Lets the meal-plan editor apply an add/edit/remove to several days at
  * once. Defaults to all 7 days linked; narrowing to fewer scopes future
@@ -142,18 +111,22 @@ const DayLinkBar = ({
             </span>
           )}
           {summary.mode === 'single' && summary.totals && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-start gap-3">
               <span className="font-medium text-muted-foreground">
                 {t('mealPlanTemplateForm.dailyTotal', {
                   day: summary.dayLabel,
                   defaultValue: `Daily Total for ${summary.dayLabel}`,
                 })}
               </span>
-              <MacroReadout totals={summary.totals} energyText={energyText} />
+              <PlanMacroReadout
+                totals={summary.totals}
+                goals={summary.goals}
+                energyText={energyText}
+              />
             </div>
           )}
           {summary.mode === 'average' && summary.totals && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-start gap-3">
               <span className="font-medium text-muted-foreground">
                 {t(
                   'mealPlanTemplateForm.linkedDaysAverageLabel',
@@ -161,7 +134,11 @@ const DayLinkBar = ({
                   { count: summary.count }
                 )}
               </span>
-              <MacroReadout totals={summary.totals} energyText={energyText} />
+              <PlanMacroReadout
+                totals={summary.totals}
+                goals={summary.goals}
+                energyText={energyText}
+              />
             </div>
           )}
         </div>

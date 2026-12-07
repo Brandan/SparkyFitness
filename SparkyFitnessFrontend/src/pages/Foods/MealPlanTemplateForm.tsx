@@ -28,10 +28,11 @@ import type { Food, FoodVariant } from '@/types/food';
 import FoodUnitSelector from '@/components/FoodUnitSelector';
 import MealUnitSelector from './MealUnitSelector';
 import CopyDayDialog from './CopyDayDialog';
-import DayLinkBar, {
+import DayLinkBar, { type DayLinkBarSummary } from './DayLinkBar';
+import PlanMacroReadout, {
   type DailyTotals,
-  type DayLinkBarSummary,
-} from './DayLinkBar';
+  type PlanGoals,
+} from './PlanMacroReadout';
 import {
   Accordion,
   AccordionItem,
@@ -39,7 +40,14 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import { ToastAction } from '@/components/ui/toast';
-import { copyDayAssignments, countAssignmentsByDay } from '@workspace/shared';
+import {
+  addDays,
+  copyDayAssignments,
+  countAssignmentsByDay,
+  dayOfWeek,
+  todayInZone,
+} from '@workspace/shared';
+import { useDailyGoalsRange } from '@/hooks/Goals/useGoals';
 import { Copy, Edit, Lock, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mealViewOptions } from '@/hooks/Foods/useMeals';
@@ -201,6 +209,23 @@ function resyncLinkedDays<T extends MealPlanTemplateAssignment>(
     : items;
 }
 
+/** Average goals across `days`; undefined unless every day's goals are known. */
+function averageGoals(
+  goalsByWeekday: (PlanGoals | undefined)[],
+  days: number[]
+): PlanGoals | undefined {
+  const known = days.map((day) => goalsByWeekday[day]);
+  if (known.length === 0 || known.some((g) => !g)) return undefined;
+  const sum = (pick: (g: PlanGoals) => number) =>
+    known.reduce((acc, g) => acc + (g ? pick(g) : 0), 0) / known.length;
+  return {
+    calories: sum((g) => g.calories),
+    protein: sum((g) => g.protein),
+    carbs: sum((g) => g.carbs),
+    fat: sum((g) => g.fat),
+  };
+}
+
 /** Average per-day totals across `days`. Callers treat an empty `days` as
  * "nothing to show" rather than a literal zero total. */
 function averageDailyTotals(
@@ -262,8 +287,13 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { loggingLevel, energyUnit, convertEnergy, getEnergyUnitString } =
-    usePreferences();
+  const {
+    loggingLevel,
+    energyUnit,
+    convertEnergy,
+    getEnergyUnitString,
+    timezone,
+  } = usePreferences();
   // Assignments carry kcal; totals are shown in the account's energy unit.
   const energyText = (kcal: number) =>
     `${Math.round(convertEnergy(kcal, 'kcal', energyUnit))} ${getEnergyUnitString(energyUnit)}`;
@@ -279,6 +309,33 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
     const date = new Date();
     date.setDate(date.getDate() + 7);
     return formatDateToYYYYMMDD(date);
+  });
+  // Goals can differ by weekday (weekly goal plans, calorie cycling), so take
+  // the next seven days from when the plan is in effect and file each under
+  // its weekday.
+  const today = todayInZone(timezone || 'UTC');
+  const planStart = startDate ?? '';
+  const goalsFrom =
+    /^\d{4}-\d{2}-\d{2}$/.test(planStart) && planStart > today
+      ? planStart
+      : today;
+  const { data: goalsByDate } = useDailyGoalsRange(
+    goalsFrom,
+    addDays(goalsFrom, 6),
+    true,
+    true
+  );
+  const goalsByWeekday: (PlanGoals | undefined)[] = Array.from(
+    { length: 7 },
+    () => undefined
+  );
+  Object.entries(goalsByDate ?? {}).forEach(([date, goals]) => {
+    goalsByWeekday[dayOfWeek(date)] = {
+      calories: Number(goals.calories) || 0,
+      protein: Number(goals.protein) || 0,
+      carbs: Number(goals.carbs) || 0,
+      fat: Number(goals.fat) || 0,
+    };
   });
   const [isActive, setIsActive] = useState(template?.is_active || false);
   // New plans start as "show as planned"; plans saved earlier keep adding automatically.
@@ -1078,12 +1135,14 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
           mode: 'single',
           dayLabel: daysOfWeek[soleLinkedDay],
           totals: calculateDailyNutrition(soleLinkedDay),
+          goals: goalsByWeekday[soleLinkedDay],
         }
       : linkedDays.length > 1
         ? {
             mode: 'average',
             count: linkedDays.length,
             totals: averageDailyTotals(calculateDailyNutrition, linkedDays),
+            goals: averageGoals(goalsByWeekday, linkedDays),
           }
         : { mode: 'none' };
 
@@ -1264,36 +1323,12 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                         </div>
                       ) : (
                         hasDailyAssignments && (
-                          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                            <span className="font-medium">
-                              {energyText(dailyTotals.totalCalories)}
-                            </span>
-                            <span className="text-blue-500">
-                              {t(
-                                'mealPlanTemplateForm.pTotalProteing',
-                                'P: {{totalProtein}}g',
-                                {
-                                  totalProtein:
-                                    dailyTotals.totalProtein.toFixed(1),
-                                }
-                              )}
-                            </span>
-                            <span className="text-green-500">
-                              {t(
-                                'mealPlanTemplateForm.cTotalCarbsg',
-                                'C: {{totalCarbs}}g',
-                                {
-                                  totalCarbs: dailyTotals.totalCarbs.toFixed(1),
-                                }
-                              )}
-                            </span>
-                            <span className="text-yellow-500">
-                              {t(
-                                'mealPlanTemplateForm.fTotalFatg',
-                                'F: {{totalFat}}g',
-                                { totalFat: dailyTotals.totalFat.toFixed(1) }
-                              )}
-                            </span>
+                          <div className="text-sm text-muted-foreground">
+                            <PlanMacroReadout
+                              totals={dailyTotals}
+                              goals={goalsByWeekday[dayIndex]}
+                              energyText={energyText}
+                            />
                           </div>
                         )
                       )}
@@ -1601,36 +1636,12 @@ const MealPlanTemplateForm: React.FC<MealPlanTemplateFormProps> = ({
                               defaultValue: `Daily Total for ${day}`,
                             })}
                           </h4>
-                          <div className="text-sm space-x-4">
-                            <span className="font-medium">
-                              {energyText(dailyTotals.totalCalories)}
-                            </span>
-                            <span className="text-blue-500">
-                              {t(
-                                'mealPlanTemplateForm.pTotalProteing',
-                                'P: {{totalProtein}}g',
-                                {
-                                  totalProtein:
-                                    dailyTotals.totalProtein.toFixed(1),
-                                }
-                              )}
-                            </span>
-                            <span className="text-green-500">
-                              {t(
-                                'mealPlanTemplateForm.cTotalCarbsg',
-                                'C: {{totalCarbs}}g',
-                                {
-                                  totalCarbs: dailyTotals.totalCarbs.toFixed(1),
-                                }
-                              )}
-                            </span>
-                            <span className="text-yellow-500">
-                              {t(
-                                'mealPlanTemplateForm.fTotalFatg',
-                                'F: {{totalFat}}g',
-                                { totalFat: dailyTotals.totalFat.toFixed(1) }
-                              )}
-                            </span>
+                          <div className="text-sm">
+                            <PlanMacroReadout
+                              totals={dailyTotals}
+                              goals={goalsByWeekday[dayIndex]}
+                              energyText={energyText}
+                            />
                           </div>
                         </div>
                       )}
