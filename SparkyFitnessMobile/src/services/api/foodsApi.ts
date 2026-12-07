@@ -269,6 +269,23 @@ export const updateFoodVariant = async (
   });
 };
 
+/**
+ * Makes a variant the unit a food is logged in by default. The server clears
+ * the flag on the food's other variants.
+ */
+export const setDefaultFoodVariant = async (
+  variantId: string,
+  foodId: string
+): Promise<FoodVariantDetail> => {
+  return apiFetch<FoodVariantDetail>({
+    endpoint: `/api/foods/food-variants/${variantId}`,
+    serviceName: 'Foods API',
+    operation: 'set default food variant',
+    method: 'PUT',
+    body: { food_id: foodId, is_default: true },
+  });
+};
+
 export interface DeleteFoodVariantResponse {
   message?: string;
 }

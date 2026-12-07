@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, Text, TouchableOpacity } from 'react-native';
 import BottomSheetPicker from './BottomSheetPicker';
@@ -8,6 +8,11 @@ import Icon from './Icon';
 import type { EquivalentUnit } from '../types/foodUnitVariants';
 import { makeServingUnitSections } from '../utils/foodFormState';
 import { DECIMAL_INPUT_REGEX, parseDecimalInput } from '../utils/numericInput';
+import {
+  convertServingAmount,
+  syncConvertedEquivalents,
+  type ServingAmount,
+} from '../utils/equivalentSizes';
 
 let equivalentKeyCounter = 0;
 function makeEquivalentKey(): string {
@@ -18,7 +23,18 @@ function makeEquivalentKey(): string {
 export interface EquivalentsSectionProps {
   items: EquivalentUnit[];
   onChange: (next: EquivalentUnit[]) => void;
+  /**
+   * The unit chosen above has not been saved yet. Its equivalents can only be
+   * added once it exists, so the rows are replaced by a short note.
+   */
   disabled?: boolean;
+  /** The serving the rows are equivalent to, used to fill in converted sizes. */
+  serving?: ServingAmount;
+  /**
+   * Changes when the rows are reloaded for another saved unit. A serving
+   * change that comes with a new key is a switch, not an edit to convert.
+   */
+  servingKey?: string;
   textMuted: string;
   accentColor: string;
 }
@@ -27,10 +43,33 @@ const EquivalentsSection: React.FC<EquivalentsSectionProps> = ({
   items,
   onChange,
   disabled = false,
+  serving,
+  servingKey,
   textMuted,
   accentColor,
 }) => {
   const { t } = useTranslation();
+
+  // Keep converted rows in step when the serving amount is edited (100 g =
+  // 3.53 oz becomes 200 g = 7.05 oz). Only an edit of the same saved unit's
+  // amount counts; switching units or loading another unit's rows does not.
+  const lastServingRef = useRef<{
+    serving?: ServingAmount;
+    key?: string;
+  } | null>(null);
+  useEffect(() => {
+    const previous = lastServingRef.current;
+    lastServingRef.current = { serving, key: servingKey };
+    if (!previous?.serving || !serving || disabled) return;
+    if (previous.key !== servingKey) return;
+    if (previous.serving.unit !== serving.unit) return;
+    if (previous.serving.size === serving.size) return;
+    const synced = syncConvertedEquivalents(items, previous.serving, serving);
+    if (synced !== items) onChange(synced);
+    // Runs on serving changes only; items and onChange are read as they are now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serving?.size, serving?.unit, servingKey, disabled]);
+
   const updateRow = (index: number, patch: Partial<EquivalentUnit>) => {
     const next = items.slice();
     next[index] = { ...next[index], ...patch };
@@ -50,12 +89,23 @@ const EquivalentsSection: React.FC<EquivalentsSectionProps> = ({
     ]);
   };
 
+  if (disabled) {
+    return (
+      <View className="gap-1 mt-1.5">
+        <Text className="text-text-secondary text-sm font-medium">
+          {t('foodForm.equivalentSizes', { defaultValue: 'Equivalent sizes' })}
+        </Text>
+        <Text className="text-text-muted text-sm">
+          {t('foodForm.equivalentsAfterSave', {
+            defaultValue: 'Save this new unit to add equivalent sizes.',
+          })}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <View
-      className="gap-2 mt-1.5"
-      pointerEvents={disabled ? 'none' : 'auto'}
-      style={disabled ? { opacity: 0.5 } : undefined}
-    >
+    <View className="gap-2 mt-1.5">
       <Text className="text-text-secondary text-sm font-medium">
         {t('foodForm.equivalentSizes', { defaultValue: 'Equivalent sizes' })}
       </Text>
@@ -77,6 +127,7 @@ const EquivalentsSection: React.FC<EquivalentsSectionProps> = ({
                   updateRow(index, {
                     _sizeText: text,
                     serving_size: parseDecimalInput(text) || 0,
+                    _autoSize: false,
                   });
                 }}
                 keyboardType="decimal-pad"
@@ -87,7 +138,24 @@ const EquivalentsSection: React.FC<EquivalentsSectionProps> = ({
               <BottomSheetPicker
                 value={item.serving_unit}
                 sections={makeServingUnitSections(t)}
-                onSelect={(value) => updateRow(index, { serving_unit: value })}
+                onSelect={(value) => {
+                  // A unit that converts by math (g → oz) gets its size filled
+                  // in; others (cup, piece) keep what was typed.
+                  const converted = serving
+                    ? convertServingAmount(serving, value)
+                    : null;
+                  updateRow(
+                    index,
+                    converted === null
+                      ? { serving_unit: value }
+                      : {
+                          serving_unit: value,
+                          serving_size: converted,
+                          _sizeText: undefined,
+                          _autoSize: true,
+                        }
+                  );
+                }}
                 title={t('foodForm.selectUnit', {
                   defaultValue: 'Select Unit',
                 })}

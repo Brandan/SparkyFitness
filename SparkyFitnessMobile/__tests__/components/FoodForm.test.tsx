@@ -1833,6 +1833,131 @@ describe('FoodForm sodium entry unit', () => {
   });
 });
 
+describe('FoodForm editing a saved food', () => {
+  beforeEach(() => {
+    mockUserAiConfigAllowed = false;
+    mockActiveAiServiceSetting = null;
+    mockUserPreferences = undefined;
+  });
+
+  const gramVariant = {
+    id: 'variant-g',
+    food_id: 'food-1',
+    serving_size: 100,
+    serving_unit: 'g',
+    calories: 165,
+    protein: 31,
+    carbs: 0,
+    fat: 3.6,
+  };
+  const renderEdit = (
+    props: Partial<React.ComponentProps<typeof FoodForm>> = {}
+  ) =>
+    render(
+      <FoodForm
+        showAutoScaleNutrition
+        convertServingSizeOnUnitChange
+        initialValues={{
+          name: 'Chicken',
+          servingSize: '100',
+          servingUnit: 'g',
+          calories: '165',
+          protein: '31',
+          carbs: '0',
+          fat: '3.6',
+        }}
+        unitSelector={{
+          variants: [gramVariant],
+          selectedSelection: { kind: 'existing', variant: gramVariant },
+          onUnitSelectionChange: jest.fn(),
+        }}
+        onSubmit={jest.fn()}
+        {...props}
+      />
+    );
+
+  it('keeps the same amount when switching g to oz, then rescales a new amount', async () => {
+    // What the unit sheet builds for oz: 1 oz with nutrition per ounce.
+    const perOunce = 28.349523125 / 100;
+    mockUnitSelectionPayload = {
+      kind: 'draft',
+      variant: {
+        serving_size: 1,
+        serving_unit: 'oz',
+        calories: 165 * perOunce,
+        protein: 31 * perOunce,
+        carbs: 0,
+        fat: 3.6 * perOunce,
+      },
+    };
+    const screen = renderEdit();
+    expect(screen.getByLabelText('Auto Scale Nutrition').props.value).toBe(
+      false
+    );
+
+    fireEvent.press(screen.getByText('Use Converted Unit'));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('3.53')).toBeTruthy();
+    });
+    // 3.53 oz is the 100 g serving, so the nutrition barely moves.
+    expect(screen.getByDisplayValue('165')).toBeTruthy();
+    expect(screen.getByLabelText('Auto Scale Nutrition').props.value).toBe(
+      true
+    );
+
+    fireEvent.changeText(screen.getByDisplayValue('3.53'), '1');
+
+    expect(screen.getByDisplayValue('46.8')).toBeTruthy();
+    expect(screen.getByDisplayValue('8.8')).toBeTruthy();
+  });
+
+  it('leaves auto scale off after a unit switch when the user turned it off', async () => {
+    mockUnitSelectionPayload = {
+      kind: 'draft',
+      variant: {
+        serving_size: 1,
+        serving_unit: 'oz',
+        calories: 46.8,
+        protein: 8.8,
+        carbs: 0,
+        fat: 1,
+      },
+    };
+    const screen = renderEdit();
+    const toggle = screen.getByLabelText('Auto Scale Nutrition');
+    fireEvent(toggle, 'valueChange', true);
+    fireEvent(toggle, 'valueChange', false);
+
+    fireEvent.press(screen.getByText('Use Converted Unit'));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('3.53')).toBeTruthy();
+    });
+    expect(screen.getByLabelText('Auto Scale Nutrition').props.value).toBe(
+      false
+    );
+  });
+
+  it('shows the default unit switch on and locked for the default unit', () => {
+    const screen = renderEdit({
+      defaultUnit: { value: true, locked: true, onChange: jest.fn() },
+    });
+    const toggle = screen.getByLabelText('Default unit');
+    expect(toggle.props.value).toBe(true);
+    expect(toggle.props.disabled).toBe(true);
+  });
+
+  it('lets another unit be made the default', () => {
+    const onChange = jest.fn();
+    const screen = renderEdit({
+      defaultUnit: { value: false, locked: false, onChange },
+    });
+    fireEvent(screen.getByLabelText('Default unit'), 'valueChange', true);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+});
+
 describe('FoodForm energy unit', () => {
   const { useEnergyUnit } = jest.requireMock<
     typeof import('../../src/hooks/useEnergyUnit')
