@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { DailyGoals } from '@/pages/Goals/DailyGoals';
 import { DEFAULT_GOALS } from '@/constants/goals';
@@ -78,5 +78,64 @@ describe('DailyGoals - Water Goal Exclusivity (Gate 3)', () => {
         (text) => text?.includes('Water') && !text.includes('Water Goal')
       )
     ).toBe(false);
+  });
+});
+
+describe('DailyGoals - calories against macros', () => {
+  // 150 g protein, 200 g carbs, 70 g fat = 600 + 800 + 630 = 2030 kcal
+  const macros = {
+    protein: 150,
+    carbs: 200,
+    fat: 70,
+    protein_percentage: null,
+    carbs_percentage: null,
+    fat_percentage: null,
+  };
+
+  it('marks calories that do not match the macros and offers their total', () => {
+    const goals = { ...DEFAULT_GOALS, ...macros, calories: 2400 };
+    const setGoals = jest.fn();
+    render(
+      <DailyGoals
+        goals={goals}
+        setGoals={setGoals}
+        visibleNutrients={[]}
+        today="2026-09-05"
+      />
+    );
+
+    expect(document.getElementById('calories')).toHaveAttribute(
+      'aria-invalid',
+      'true'
+    );
+    expect(screen.getByTestId('macro-calorie-hint')).toHaveTextContent(
+      "Doesn't match your macros, which add up to 2030 kcal"
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set to 2030 kcal' }));
+    const update = setGoals.mock.calls.at(-1)?.[0];
+    expect(update(goals).calories).toBe(2030);
+  });
+
+  it('says the calories match when they agree with the macros', () => {
+    const goals = { ...DEFAULT_GOALS, ...macros, calories: 2035 };
+    render(
+      <DailyGoals
+        goals={goals}
+        setGoals={jest.fn()}
+        visibleNutrients={[]}
+        today="2026-09-05"
+      />
+    );
+
+    expect(document.getElementById('calories')).not.toHaveAttribute(
+      'aria-invalid'
+    );
+    expect(screen.getByTestId('macro-calorie-hint')).toHaveTextContent(
+      'Matches your macros (2030 kcal)'
+    );
+    expect(
+      screen.queryByRole('button', { name: /Set to/ })
+    ).not.toBeInTheDocument();
   });
 });

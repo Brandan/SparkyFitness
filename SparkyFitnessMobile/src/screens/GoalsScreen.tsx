@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useCSSVariable } from 'uniwind';
 import Toast from 'react-native-toast-message';
 import FormInput from '../components/FormInput';
 import FormScreenChrome from '../components/FormScreenChrome';
@@ -43,6 +44,7 @@ import {
   VitaminCalculationAlgorithm,
   calculateAge,
   calculateSingleNutrientAutoValue,
+  checkMacroCalories,
   calorieCyclingPattern,
   cycleDayTarget,
   dayOfWeek,
@@ -241,9 +243,6 @@ const toPlanFigures = (drafts: Record<GoalField, string>): PlanFigures => {
   };
 };
 
-const macroCalories = ({ protein, carbs, fat }: PlanFigures): number =>
-  Math.round(protein * 4 + carbs * 4 + fat * 9);
-
 const fmt = (value: number): string => String(Math.round(value));
 
 interface GoalPlanSummaryProps {
@@ -264,6 +263,7 @@ const GoalPlanSummary: React.FC<GoalPlanSummaryProps> = ({
   mealTotalValid,
 }) => {
   const { t } = useTranslation();
+  const macroCheck = checkMacroCalories(now.calories, now);
   const changed =
     now.calories !== was.calories ||
     now.protein !== was.protein ||
@@ -285,11 +285,24 @@ const GoalPlanSummary: React.FC<GoalPlanSummaryProps> = ({
           macros: macros(now),
         })}
       </Text>
-      <Text className="text-xs text-text-secondary">
-        {t('goals.summary.fromMacros', {
-          defaultValue: 'Macros add up to {{calories}} kcal',
-          calories: macroCalories(now),
-        })}
+      <Text
+        className={`text-xs ${
+          macroCheck.mismatched
+            ? 'text-icon-danger font-semibold'
+            : 'text-text-secondary'
+        }`}
+        testID="goal-plan-from-macros"
+      >
+        {macroCheck.mismatched
+          ? t('goals.summary.fromMacrosOff', {
+              defaultValue:
+                "Macros add up to {{calories}} kcal, doesn't match the goal",
+              calories: macroCheck.fromMacros,
+            })
+          : t('goals.summary.fromMacros', {
+              defaultValue: 'Macros add up to {{calories}} kcal',
+              calories: macroCheck.fromMacros,
+            })}
       </Text>
       <Text
         className={`text-xs ${
@@ -567,6 +580,8 @@ const GoalsForm: React.FC<GoalsFormProps> = ({
   const mealCalories = Math.round((mealTotal / 100) * mealBaseCalories);
   const nowFigures = toPlanFigures(drafts);
   const wasFigures = toPlanFigures(initialDrafts);
+  const macroCalorieCheck = checkMacroCalories(nowFigures.calories, nowFigures);
+  const dangerColor = useCSSVariable('--color-icon-danger') as string;
 
   const nutrientLabel = (field: NutrientGoalField) => {
     const unit = NUTRIENT_META[field]?.unit;
@@ -1005,6 +1020,11 @@ const GoalsForm: React.FC<GoalsFormProps> = ({
             keyboardType="decimal-pad"
             accessibilityLabel={labels[field]}
             testID={`goal-input-${field}`}
+            style={
+              field === 'calories' && macroCalorieCheck.mismatched
+                ? { borderColor: dangerColor, borderWidth: 2 }
+                : undefined
+            }
           />
         ) : (
           <FormInput
@@ -1016,6 +1036,36 @@ const GoalsForm: React.FC<GoalsFormProps> = ({
             accessibilityLabel={labels[field]}
             testID={`goal-input-${field}`}
           />
+        )}
+        {field === 'calories' && macroCalorieCheck.mismatched && (
+          <View className="gap-2" testID="macro-calorie-mismatch">
+            <Text className="text-sm font-semibold text-icon-danger">
+              {t('goals.macroCalories.mismatch', {
+                defaultValue:
+                  "Doesn't match your macros, which add up to {{amount}} {{unit}}",
+                amount: roundedEnergy(macroCalorieCheck.fromMacros, energyUnit),
+                unit: energyUnitLabel(energyUnit, t),
+              })}
+            </Text>
+            <Button
+              variant="secondary"
+              onPress={() =>
+                setDrafts((prev) => ({
+                  ...prev,
+                  calories: String(macroCalorieCheck.fromMacros),
+                }))
+              }
+              className="py-2 self-start"
+              textClassName="text-xs"
+              testID="macro-calorie-use"
+            >
+              {t('goals.macroCalories.useMacros', {
+                defaultValue: 'Set to {{amount}} {{unit}}',
+                amount: roundedEnergy(macroCalorieCheck.fromMacros, energyUnit),
+                unit: energyUnitLabel(energyUnit, t),
+              })}
+            </Button>
+          </View>
         )}
         {userData &&
           getAutoCalculateFamily(field) !== null &&

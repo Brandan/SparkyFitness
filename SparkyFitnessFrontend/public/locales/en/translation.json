@@ -3648,6 +3648,11 @@
       "hintAdaptiveHigh": "Calorie cycling is on. With your adaptive target this day is about {{amount}} {{unit}} (high day).",
       "hintAdaptiveLow": "Calorie cycling is on. With your adaptive target this day is about {{amount}} {{unit}} (low day).",
       "hintPausedBySave": "Saving this calorie goal switches to a manual goal, which adds exercise calories back and pauses calorie cycling."
+    },
+    "macroCalories": {
+      "matches": "Matches your macros ({{amount}} {{unit}})",
+      "mismatch": "Doesn't match your macros, which add up to {{amount}} {{unit}}",
+      "useMacros": "Set to {{amount}} {{unit}}"
     }
   },
   "common": {

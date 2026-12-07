@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { ExpandedGoals } from '@/types/goals';
-import { NON_GOAL_NUTRIENT_KEYS } from '@workspace/shared';
+import { NON_GOAL_NUTRIENT_KEYS, checkMacroCalories } from '@workspace/shared';
 import MealPercentageManager from '@/components/MealPercentageManager';
 import { Separator } from '@/components/ui/separator';
 import { usePreferences } from '@/contexts/PreferencesContext';
@@ -43,6 +43,10 @@ import { NutrientAutoCalculate } from '@/pages/Goals/NutrientAutoCalculate';
 import { AutoCalculateToolbar } from '@/pages/Goals/AutoCalculateToolbar';
 import { useTranslation } from 'react-i18next';
 import { CalorieCyclingGoalHint } from '@/components/CalorieCyclingGoalHint';
+import {
+  MacroCalorieHint,
+  MACRO_MISMATCH_INPUT_CLASS,
+} from '@/pages/Goals/MacroCalorieHint';
 import { useCalorieCyclingForDay } from '@/hooks/Goals/useCalorieCyclingActive';
 
 interface EditGoalsProps {
@@ -169,6 +173,12 @@ const EditGoalsForm = ({
 
   const isMacroValid = Math.round(currentMacroTotal) === 100;
 
+  // In percentages the grams follow calories, so only grams can disagree.
+  const macroCalorieCheck =
+    macroInputType === 'grams'
+      ? checkMacroCalories(goals.calories, goals)
+      : null;
+
   const visibleMeals = useMemo(
     () => mealTypes.filter((m) => m.is_visible),
     [mealTypes]
@@ -238,7 +248,7 @@ const EditGoalsForm = ({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-end">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
         <div className="space-y-1.5">
           <Label>
             {calorieCycling.typedIsBase
@@ -256,6 +266,12 @@ const EditGoalsForm = ({
           <NumericInput
             id="calories"
             step={1}
+            aria-invalid={macroCalorieCheck?.mismatched || undefined}
+            className={
+              macroCalorieCheck?.mismatched
+                ? MACRO_MISMATCH_INPUT_CLASS
+                : undefined
+            }
             value={Math.round(
               convertEnergy(goals.calories, 'kcal', energyUnit)
             )}
@@ -266,6 +282,14 @@ const EditGoalsForm = ({
               }))
             }
           />
+          {macroCalorieCheck && (
+            <MacroCalorieHint
+              check={macroCalorieCheck}
+              onUseMacroCalories={(kcal) =>
+                setGoals((prev) => ({ ...prev, calories: kcal }))
+              }
+            />
+          )}
           <CalorieCyclingGoalHint
             calories={goals.calories}
             day={selectedDate}
