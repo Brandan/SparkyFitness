@@ -81,7 +81,7 @@ describe('NutritionSummaryCard net carbs summary', () => {
     renderSummary();
 
     expect(screen.getByText('Carbohydrates')).toBeInTheDocument();
-    expect(screen.getByText('30.0g')).toBeInTheDocument();
+    expect(screen.getByText('30.0')).toBeInTheDocument();
   });
 
   it('shows net carbs and subtracts fiber when enabled', () => {
@@ -89,8 +89,8 @@ describe('NutritionSummaryCard net carbs summary', () => {
     renderSummary();
 
     expect(screen.getByText('Net Carbs')).toBeInTheDocument();
-    expect(screen.getByText('22.0g')).toBeInTheDocument();
-    expect(screen.getByText('of 50.0g')).toBeInTheDocument();
+    expect(screen.getByText('22.0')).toBeInTheDocument();
+    expect(screen.getByText('/ 50.0 g')).toBeInTheDocument();
   });
 });
 
@@ -100,52 +100,57 @@ describe('NutritionSummaryCard planned amounts', () => {
     mockVisibleNutrients = ['carbs'];
   });
 
+  const signed = () =>
+    screen.getAllByTestId('signed-amount').map((el) => el.textContent);
+
   it('shows the calorie total the planned meals would make', () => {
     mockVisibleNutrients = ['calories'];
     renderSummary(scalePlannedNutrition({ calories: 600 }, 1));
 
-    expect(screen.getByText('600kcal with planned')).toBeInTheDocument();
+    expect(screen.getByText(/600\s+planned/)).toBeInTheDocument();
   });
 
-  it('shows what the planned meals add, with a planned bar segment', () => {
+  it('puts how far eaten is from the goal on the total line', () => {
+    renderSummary();
+
+    expect(screen.getByText('30.0')).toBeInTheDocument();
+    expect(screen.getByText('/ 50.0 g')).toBeInTheDocument();
+    expect(signed()).toEqual(['\u221220.0']);
+  });
+
+  it('shows the planned total and how far it lands from the goal', () => {
     renderSummary(scalePlannedNutrition({ carbs: 15 }, 1));
 
-    expect(screen.getByText('30.0g')).toBeInTheDocument();
-    expect(screen.getByText('+15.0g planned')).toHaveAttribute(
+    expect(screen.getByText(/45\.0\s+planned/)).toHaveAttribute(
       'title',
       '45.0g with planned'
     );
     // The light fill runs from the start out to eaten plus planned (45 of 50).
     expect(screen.getByTestId('planned-bar')).toHaveStyle({ width: '90%' });
-    expect(screen.getByTestId('planned-variance')).toHaveTextContent(
-      '\u22125.0g under'
-    );
+    expect(signed()).toEqual(['\u221220.0', '\u22125.0']);
   });
 
   it('shows how far over the goal the planned day lands', () => {
     renderSummary(scalePlannedNutrition({ carbs: 30 }, 1));
 
-    expect(screen.getByTestId('planned-variance')).toHaveTextContent(
-      '+10.0g over'
-    );
+    expect(signed()).toEqual(['\u221220.0', '+10.0']);
   });
 
   it('shows how far under the goal the planned day lands', () => {
     renderSummary(scalePlannedNutrition({ carbs: 5 }, 1));
 
-    expect(screen.getByTestId('planned-variance')).toHaveTextContent(
-      '\u221215.0g under'
-    );
+    expect(signed()).toEqual(['\u221220.0', '\u221215.0']);
   });
 
   it('subtracts planned fiber when net carbs are shown', () => {
     mockShowNetCarbs = true;
     renderSummary(scalePlannedNutrition({ carbs: 15, dietary_fiber: 5 }, 1));
 
-    expect(screen.getByText('+10.0g planned')).toBeInTheDocument();
+    // Net carbs: 22 eaten + 10 planned = 32 of 50.
+    expect(screen.getByText(/32\.0\s+planned/)).toBeInTheDocument();
   });
 
-  it('shows nothing extra when nothing is planned', () => {
+  it('shows no planned line when nothing is planned', () => {
     renderSummary(scalePlannedNutrition({ protein: 20 }, 1));
 
     expect(screen.queryByText(/planned/)).not.toBeInTheDocument();
@@ -172,7 +177,7 @@ describe('NutritionSummaryCard calorie budget', () => {
         convertEnergy={(value) => value}
       />
     );
-    expect(screen.getByText('of 2481kcal')).toBeInTheDocument();
+    expect(screen.getByText('/ 2481')).toBeInTheDocument();
     const bar = container.querySelector<HTMLElement>(
       '.rounded-full.h-1\\.5 > .absolute'
     );
