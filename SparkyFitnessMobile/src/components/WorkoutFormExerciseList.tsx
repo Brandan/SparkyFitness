@@ -33,7 +33,8 @@ import ExerciseSetRestSheet, {
   type ExerciseSetRestSheetRef,
   type ExerciseSetRestUpdate,
 } from './ExerciseSetRestSheet';
-import WorkoutReorderList from './WorkoutReorderList';
+import { navigationRef } from './ActiveWorkoutBar';
+import { setWorkoutReorderSource } from '../services/workoutReorderSource';
 import { weightFromKg } from '../utils/unitConversions';
 import {
   draftExerciseToCardExercise,
@@ -44,7 +45,11 @@ import {
 } from '../utils/workoutSession';
 import { useAppPreferencesStore } from '../stores/appPreferencesStore';
 import { buildWarmupDrafts, hasLoggedWarmup } from '../utils/warmupDrafts';
-import { WARMUP_REST_SEC, usesBarbell } from '@workspace/shared';
+import {
+  WARMUP_REST_SEC,
+  usesBarbell,
+  type GymMachineResponse,
+} from '@workspace/shared';
 import type { SetInputField, SetRowAccessoryHandle } from './SetRowChrome';
 import type {
   ActiveSetPatch,
@@ -109,6 +114,10 @@ interface WorkoutFormExerciseListProps {
     exerciseClientId: string,
     patch: ExerciseProgressionPatch
   ) => void;
+  /** Preset form only: the person's gym machines for the machine picker (#3990). */
+  machines?: readonly GymMachineResponse[];
+  /** `machines` was read after the form opened (see the card). */
+  machinesConfirmed?: boolean;
   /**
    * Enables the per-exercise inline calories field (workout edit). Absent for
    * the create and preset forms, which have no stored calories to override.
@@ -214,6 +223,8 @@ const WorkoutFormExerciseList = forwardRef<
     onRemoveExercise,
     setExerciseRest,
     setExerciseProgression,
+    machines,
+    machinesConfirmed,
     setExerciseCalories,
     setExerciseNotes,
     onReplaceExercise,
@@ -243,21 +254,26 @@ const WorkoutFormExerciseList = forwardRef<
     [exercises, weightUnit, distanceUnit]
   );
 
-  // Reorder overlay. The open trigger lives in the owning screen's header
+  // Reorder screen. The open trigger lives in the owning screen's header
   // (gated there on ≥2 draggable items via canReorderDraftExercises); this
-  // component only owns the overlay, exposed through the imperative handle.
-  const [reorderVisible, setReorderVisible] = useState(false);
+  // component hands its exercises to the native modal through the imperative
+  // handle.
   useImperativeHandle(
     ref,
     () => ({
       openReorder: () => {
-        // Commit a focused set input's edit before the overlay covers it.
+        // Commit a focused set input's edit before the modal covers it.
         onDeactivateSet();
         Keyboard.dismiss();
-        setReorderVisible(true);
+        if (!navigationRef.isReady()) return;
+        setWorkoutReorderSource({
+          exercises: cardExercises,
+          onMove: onReorderExercises,
+        });
+        navigationRef.navigate('WorkoutReorder');
       },
     }),
-    [onDeactivateSet]
+    [onDeactivateSet, cardExercises, onReorderExercises]
   );
 
   // Form cards default expanded; the map tracks explicit collapses.
@@ -833,6 +849,8 @@ const WorkoutFormExerciseList = forwardRef<
             onEditFieldChange={handleEditFieldChange}
             onRegisterAccessoryHandle={onRegisterAccessoryHandle}
             onUpdateProgression={setExerciseProgression}
+            machines={machines}
+            machinesConfirmed={machinesConfirmed}
           />
         );
 
@@ -961,14 +979,6 @@ const WorkoutFormExerciseList = forwardRef<
           equipment={plateCalc?.equipment}
         />
       )}
-
-      <WorkoutReorderList
-        visible={reorderVisible}
-        exercises={cardExercises}
-        getImageSource={getImageSource}
-        onMoveItem={onReorderExercises}
-        onDone={() => setReorderVisible(false)}
-      />
     </Animated.View>
   );
 });

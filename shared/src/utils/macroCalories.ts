@@ -4,6 +4,8 @@
  * a calorie goal that no longer matches the macros typed in grams.
  */
 
+import { MACRO_KEYS, macroModeOf, type MacroGoalFields } from './macroGoals.ts';
+
 export interface MacroGrams {
   protein: number | null | undefined;
   carbs: number | null | undefined;
@@ -56,4 +58,20 @@ export function checkMacroCalories(
     mismatched:
       fromMacros > 0 && Math.abs(difference) > MACRO_CALORIE_TOLERANCE_KCAL,
   };
+}
+
+/**
+ * The same check, but only while every macro is typed in grams. A macro entered
+ * as a percentage of calories or as grams per kilogram is derived from other
+ * values, so the calorie goal cannot disagree with it the way typed grams can.
+ * Returns null when any macro is in another mode.
+ */
+export function checkGramMacroCalories(
+  calories: number | null | undefined,
+  goal: MacroGoalFields & MacroGrams
+): MacroCalorieCheck | null {
+  const allGrams = MACRO_KEYS.every(
+    (macro) => macroModeOf(goal, macro) === 'grams'
+  );
+  return allGrams ? checkMacroCalories(calories, goal) : null;
 }
