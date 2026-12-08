@@ -1,19 +1,55 @@
 import { getClient } from '../db/poolManager.js';
 import { log } from '../config/logging.js';
+export interface MealTypeCreateData {
+  name: string;
+  sort_order?: number | null;
+  default_time?: string | null;
+}
+
+export interface MealTypeUpdateData {
+  name?: string;
+  sort_order?: number | null;
+  is_visible?: boolean;
+  show_in_quick_log?: boolean;
+  default_time?: string | null;
+}
+
 /**
- * Creates a new custom meal type for a specific user.
- * @param {Object} data - { name: string, sort_order: number }
- * @param {string} userId - The UUID of the authenticated user
+ * Where a meal sits for this person: their own position when they set one,
+ * else the meal's own `sort_order`. `umv` must be the person's
+ * user_meal_visibilities row joined to `mt`.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function createMealType(data: any, userId: any) {
+const EFFECTIVE_SORT_SQL = 'COALESCE(umv.sort_order, mt.sort_order)';
+
+/** Gap between positions written by a reorder, so a new meal fits after. */
+export const MEAL_TYPE_ORDER_STEP = 10;
+
+/**
+ * Creates a new custom meal type for a specific user. Without a sort_order it
+ * goes after every meal the person has, in their own order.
+ */
+async function createMealType(data: MealTypeCreateData, userId: string) {
   log(
     'info',
     `createMealType in mealType.js: data: ${JSON.stringify(data)}, userId: ${userId}`
   );
   const client = await getClient(userId);
   try {
-    const sortOrder = data.sort_order !== undefined ? data.sort_order : 100;
+    let sortOrder = data.sort_order ?? null;
+    if (sortOrder === null) {
+      const last = await client.query(
+        `SELECT MAX(${EFFECTIVE_SORT_SQL}) AS last
+           FROM meal_types mt
+           LEFT JOIN user_meal_visibilities umv
+             ON mt.id = umv.meal_type_id AND umv.user_id = $1
+          WHERE mt.user_id = $1 OR mt.user_id IS NULL`,
+        [userId]
+      );
+      const lastValue = Number(last.rows[0]?.last);
+      sortOrder = Number.isFinite(lastValue)
+        ? lastValue + MEAL_TYPE_ORDER_STEP
+        : 100;
+    }
     const result = await client.query(
       `INSERT INTO meal_types (name, user_id, sort_order, is_visible, default_time)
        VALUES ($1, $2, $3, TRUE, $4)
@@ -31,7 +67,8 @@ async function createMealType(data: any, userId: any) {
 /**
  * Fetches all available meal types for a user.
  * This includes System Defaults (user_id is NULL) AND User Custom types.
- * Ordered by sort_order.
+ * Ordered by the person's own order; `sort_order` in the result is that
+ * position, so clients can sort by it without knowing where it is stored.
  */
 async function getAllMealTypes(userId: string, authenticatedUserId?: string) {
   log('debug', `getAllMealTypes in mealType.js for userId: ${userId}`);
@@ -41,7 +78,7 @@ async function getAllMealTypes(userId: string, authenticatedUserId?: string) {
       `SELECT 
          mt.id,
          mt.name,
-         mt.sort_order,
+         ${EFFECTIVE_SORT_SQL} AS sort_order,
          mt.user_id,
          mt.created_at,
          COALESCE(umv.is_visible, mt.is_visible) AS is_visible,
@@ -51,7 +88,7 @@ async function getAllMealTypes(userId: string, authenticatedUserId?: string) {
        LEFT JOIN user_meal_visibilities umv
          ON mt.id = umv.meal_type_id AND umv.user_id = $1
        WHERE mt.user_id = $1 OR mt.user_id IS NULL
-       ORDER BY mt.sort_order ASC, mt.id ASC`,
+       ORDER BY ${EFFECTIVE_SORT_SQL} ASC, mt.sort_order ASC, mt.id ASC`,
       [userId]
     );
     return result.rows;
@@ -63,13 +100,13 @@ async function getAllMealTypes(userId: string, authenticatedUserId?: string) {
  * Fetches a single meal type by ID.
  * Ensures the user has access to it (it's either theirs or a system default).
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function getMealTypeById(mealTypeId: any, userId: any) {
+async function getMealTypeById(mealTypeId: string, userId: string) {
   const client = await getClient(userId);
   try {
     const result = await client.query(
       `SELECT 
          mt.*,
+         ${EFFECTIVE_SORT_SQL} AS sort_order,
          COALESCE(umv.is_visible, mt.is_visible) AS is_visible,
          COALESCE(umv.show_in_quick_log, mt.show_in_quick_log, true) AS show_in_quick_log,
          COALESCE(umv.default_time, mt.default_time) AS default_time
@@ -85,8 +122,11 @@ async function getMealTypeById(mealTypeId: any, userId: any) {
     client.release();
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function updateMealType(mealTypeId: any, data: any, userId: any) {
+async function updateMealType(
+  mealTypeId: string,
+  data: MealTypeUpdateData,
+  userId: string
+) {
   log(
     'info',
     `updateMealType in mealType.js: id: ${mealTypeId}, data: ${JSON.stringify(data)}`
@@ -94,23 +134,42 @@ async function updateMealType(mealTypeId: any, data: any, userId: any) {
   const client = await getClient(userId);
   try {
     await client.query('BEGIN');
-    //console.log(data);
-    //console.log(data.is_visible);
+    const access = await client.query(
+      'SELECT user_id, name FROM meal_types WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)',
+      [mealTypeId, userId]
+    );
+    if (access.rows.length === 0) {
+      throw new Error('Meal type not found or access denied.');
+    }
+    const isSystem = access.rows[0].user_id === null;
+    // Clients resend a default meal's own name with its other settings; only
+    // a real rename is refused.
+    const renames =
+      data.name !== undefined && data.name !== access.rows[0].name;
+    if (isSystem && renames) {
+      throw new Error('Cannot rename system default meal types.');
+    }
+    // Position, visibility, quick log and default time are the person's own
+    // settings, kept beside the meal, so they work the same for the default
+    // meals (one shared row each) and the person's own.
+    const hasSortOrder = data.sort_order !== undefined;
     if (
       data.is_visible !== undefined ||
       data.show_in_quick_log !== undefined ||
-      data.default_time !== undefined
+      data.default_time !== undefined ||
+      hasSortOrder
     ) {
-      // default_time uses a provided-flag ($5) instead of COALESCE so an
-      // explicit null clears the per-user override.
+      // default_time and sort_order use a provided-flag instead of COALESCE
+      // so an explicit null clears the per-user override.
       await client.query(
-        `INSERT INTO user_meal_visibilities (user_id, meal_type_id, is_visible, show_in_quick_log, default_time)
-         VALUES ($1, $2, COALESCE($3, true), COALESCE($4, true), $6::time)
+        `INSERT INTO user_meal_visibilities (user_id, meal_type_id, is_visible, show_in_quick_log, default_time, sort_order)
+         VALUES ($1, $2, COALESCE($3, true), COALESCE($4, true), $6::time, $8::integer)
          ON CONFLICT (user_id, meal_type_id)
          DO UPDATE SET
            is_visible = COALESCE($3, user_meal_visibilities.is_visible),
            show_in_quick_log = COALESCE($4, user_meal_visibilities.show_in_quick_log),
-           default_time = CASE WHEN $5::boolean THEN $6::time ELSE user_meal_visibilities.default_time END`,
+           default_time = CASE WHEN $5::boolean THEN $6::time ELSE user_meal_visibilities.default_time END,
+           sort_order = CASE WHEN $7::boolean THEN $8::integer ELSE user_meal_visibilities.sort_order END`,
         [
           userId,
           mealTypeId,
@@ -118,31 +177,16 @@ async function updateMealType(mealTypeId: any, data: any, userId: any) {
           data.show_in_quick_log,
           data.default_time !== undefined,
           data.default_time ?? null,
+          hasSortOrder,
+          data.sort_order ?? null,
         ]
       );
     }
-    if (data.name !== undefined || data.sort_order !== undefined) {
-      const updateResult = await client.query(
-        `UPDATE meal_types 
-         SET 
-           name = COALESCE($1, name),
-           sort_order = COALESCE($2, sort_order)
-         WHERE id = $3 AND user_id = $4
-         RETURNING *`,
-        [data.name, data.sort_order, mealTypeId, userId]
+    if (!isSystem && data.name !== undefined) {
+      await client.query(
+        'UPDATE meal_types SET name = $1 WHERE id = $2 AND user_id = $3',
+        [data.name, mealTypeId, userId]
       );
-      if (updateResult.rows.length === 0) {
-        const check = await client.query(
-          'SELECT 1 FROM meal_types WHERE id = $1 AND user_id IS NULL',
-          [mealTypeId]
-        );
-        if (check.rows.length > 0) {
-          throw new Error(
-            'Cannot rename or reorder system default meal types.'
-          );
-        }
-        throw new Error('Meal type not found or access denied.');
-      }
     }
     await client.query('COMMIT');
     return await getMealTypeById(mealTypeId, userId);
@@ -153,6 +197,60 @@ async function updateMealType(mealTypeId: any, data: any, userId: any) {
   } finally {
     client.release();
   }
+}
+
+/** One of the ids sent is not a meal the person can see. */
+export const MEAL_TYPE_ORDER_UNKNOWN_MESSAGE =
+  'Meal type order names a meal type that does not exist.';
+
+/**
+ * Puts the person's meals in the order given, defaults included. Meals the
+ * list leaves out (one made on another device meanwhile) keep their place
+ * relative to each other, after the ones sent. Every meal gets a position in
+ * the person's own settings, so the shared default rows never change.
+ */
+async function setMealTypeOrder(ids: string[], userId: string) {
+  const client = await getClient(userId);
+  try {
+    await client.query('BEGIN');
+    const current = await client.query(
+      `SELECT mt.id
+         FROM meal_types mt
+         LEFT JOIN user_meal_visibilities umv
+           ON mt.id = umv.meal_type_id AND umv.user_id = $1
+        WHERE mt.user_id = $1 OR mt.user_id IS NULL
+        ORDER BY ${EFFECTIVE_SORT_SQL} ASC, mt.sort_order ASC, mt.id ASC`,
+      [userId]
+    );
+    const known: string[] = current.rows.map((row: { id: string }) => row.id);
+    const knownSet = new Set(known);
+    if (ids.some((id) => !knownSet.has(id))) {
+      throw new Error(MEAL_TYPE_ORDER_UNKNOWN_MESSAGE);
+    }
+    const sent = new Set(ids);
+    const order = [...ids, ...known.filter((id) => !sent.has(id))];
+    await client.query(
+      `INSERT INTO user_meal_visibilities (user_id, meal_type_id, is_visible, show_in_quick_log, sort_order)
+       SELECT $1, o.id, COALESCE(mt.is_visible, true), COALESCE(mt.show_in_quick_log, true), o.position
+         FROM unnest($2::uuid[], $3::integer[]) AS o(id, position)
+         JOIN meal_types mt ON mt.id = o.id
+       ON CONFLICT (user_id, meal_type_id)
+       DO UPDATE SET sort_order = EXCLUDED.sort_order`,
+      [
+        userId,
+        order,
+        order.map((_, index) => (index + 1) * MEAL_TYPE_ORDER_STEP),
+      ]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    log('error', 'Error setting meal type order:', error);
+    throw error;
+  } finally {
+    client.release();
+  }
+  return getAllMealTypes(userId);
 }
 export type MealTypeDeleteMode = 'strict' | 'reassign' | 'force';
 
@@ -422,7 +520,9 @@ export { getMealTypeById };
 export { updateMealType };
 export { deleteMealType };
 export { getMealTypeDeletionImpact };
+export { setMealTypeOrder };
 export default {
+  setMealTypeOrder,
   createMealType,
   getAllMealTypes,
   getMealTypeById,

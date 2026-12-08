@@ -5,6 +5,7 @@ import {
   deleteMealType,
   getMealTypeDeletionImpact,
   getMealTypes,
+  setMealTypeOrder,
   updateMealType,
 } from '@/api/Diary/mealTypeService';
 import type { DeleteMealTypeOptions } from '@/api/Diary/mealTypeService';
@@ -22,6 +23,7 @@ import {
 } from '@/api/keys/diary';
 import { createMealFromDiary } from '@/api/Foods/meals';
 import { mealKeys, mealPlanKeys } from '@/api/keys/meals';
+import type { MealTypeDefinition } from '@/types/diary';
 
 export const useMealTypes = () => {
   const { t } = useTranslation();
@@ -79,6 +81,63 @@ export const useUpdateMealTypeMutation = () => {
         'Meal category updated.'
       ),
       errorMessage: t('common.error', 'An error occurred'),
+    },
+  });
+};
+
+/**
+ * Saves the person's own meal order (defaults included). The list on screen
+ * moves at once; a failed save puts it back and the error toast explains.
+ */
+export const useSetMealTypeOrderMutation = () => {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  return useMutation({
+    mutationFn: (ids: string[]) => setMealTypeOrder(ids),
+    // One save at a time, so a quick second drag never lands first.
+    scope: { id: 'meal-type-order' },
+    onMutate: async (ids: string[]) => {
+      await queryClient.cancelQueries({ queryKey: mealTypeKeys.lists() });
+      const previous = queryClient.getQueryData<MealTypeDefinition[]>(
+        mealTypeKeys.lists()
+      );
+      if (previous) {
+        const byId = new Map(previous.map((mt) => [mt.id, mt]));
+        const ordered = ids
+          .map((id) => byId.get(id))
+          .filter((mt): mt is MealTypeDefinition => !!mt);
+        const rest = previous.filter((mt) => !ids.includes(mt.id));
+        queryClient.setQueryData<MealTypeDefinition[]>(
+          mealTypeKeys.lists(),
+          [...ordered, ...rest].map((mt, index) => ({
+            ...mt,
+            sort_order: (index + 1) * 10,
+          }))
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(mealTypeKeys.lists(), context.previous);
+      }
+    },
+    onSuccess: (mealTypes) => {
+      queryClient.setQueryData(mealTypeKeys.lists(), mealTypes);
+    },
+    onSettled: () => {
+      // Diary rows, plans and reports are listed by meal, in this order.
+      queryClient.invalidateQueries({ queryKey: mealTypeKeys.all });
+      queryClient.invalidateQueries({ queryKey: foodEntryKeys.all });
+      queryClient.invalidateQueries({ queryKey: foodEntryMealKeys.all });
+      queryClient.invalidateQueries({ queryKey: mealPlanKeys.all });
+    },
+    meta: {
+      errorMessage: t(
+        'mealTypeManager.reorderError',
+        'Could not save the new meal order.'
+      ),
     },
   });
 };

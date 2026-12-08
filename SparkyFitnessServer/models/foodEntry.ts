@@ -838,7 +838,7 @@ async function getFoodEntriesByDate(userId: string, selectedDate: string) {
        LEFT JOIN food_variants fv ON fe.variant_id = fv.id
        LEFT JOIN foods f ON fe.food_id = f.id
        WHERE fe.user_id = $1 AND fe.entry_date = $2
-       ORDER BY mt.sort_order ASC, fe.sort_order ASC NULLS LAST, fe.entry_time ASC NULLS LAST, fe.created_at`,
+       ORDER BY public.meal_type_position(mt.id, fe.user_id) ASC NULLS LAST, fe.sort_order ASC NULLS LAST, fe.entry_time ASC NULLS LAST, fe.created_at`,
       [userId, selectedDate]
     );
     return result.rows;
@@ -978,7 +978,7 @@ async function getFoodEntriesByDateRange(
        LEFT JOIN food_entry_meals fem ON fe.food_entry_meal_id = fem.id
        LEFT JOIN foods f ON fe.food_id = f.id
        WHERE fe.user_id = $1 AND fe.entry_date BETWEEN $2 AND $3
-       ORDER BY fe.entry_date, mt.sort_order ASC`,
+       ORDER BY fe.entry_date, public.meal_type_position(mt.id, fe.user_id) ASC NULLS LAST`,
       [userId, startDate, endDate]
     );
     return result.rows;

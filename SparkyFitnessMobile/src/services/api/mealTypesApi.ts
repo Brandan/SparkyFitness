@@ -7,6 +7,7 @@ import {
 import { readSavedSingle } from '../../offline/foodLibrary';
 import { withOfflineFallback } from '../../offline/withOfflineFallback';
 import { MealType } from '../../types/mealTypes';
+import type { ServerConfig } from '../storage';
 import type { FamilyMealTypesResponse } from '@workspace/shared';
 
 /**
@@ -65,11 +66,30 @@ export const updateMealType = async (
 };
 
 /**
- * Creates a new custom meal type.
+ * Saves the person's own order of their meal types, the default ones
+ * included (ids top to bottom; any left out keep their place after them).
+ * Answers every meal type with its new position as `sort_order`.
+ */
+export const setMealTypeOrder = async (
+  ids: string[],
+  serverConfig: ServerConfig
+): Promise<MealType[]> => {
+  return apiFetch<MealType[]>({
+    endpoint: '/api/meal-types/order',
+    method: 'PUT',
+    body: { ids },
+    serverConfig,
+    serviceName: 'Meal Types API',
+    operation: 'set meal type order',
+  });
+};
+
+/**
+ * Creates a new custom meal type. Without a sort_order the server puts it
+ * after every meal the person has.
  */
 export const createMealType = async (
-  data: Pick<MealType, 'name' | 'sort_order'> &
-    Partial<Omit<MealType, 'id' | 'name' | 'sort_order'>>
+  data: Pick<MealType, 'name'> & Partial<Omit<MealType, 'id' | 'name'>>
 ): Promise<MealType> => {
   return apiFetch<MealType>({
     endpoint: '/api/meal-types',
