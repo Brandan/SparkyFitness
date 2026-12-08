@@ -85,3 +85,11 @@ Editing an item that comes from a meal plan changes it for that day only: the pl
 A meal's items, logged and planned, share one order, so a planned item can sit between foods you have already logged. Moving an item never changes anyone's time. On the web, drag an item by the grip on its right (or focus the grip, press Space, move with the arrow keys and press Space again); **Undo** appears after each move. On the phone, tap **Reorder** next to the meal's name, move items with the up and down arrows, then tap **Done**. A meal you have never arranged is listed by time, as before, and something logged after you arranged a meal goes to the end. When you add a planned item to the diary, the entry keeps the item's place.
 
 To change several logged times at once on the web, open the meal's **⋯** menu and choose **Set times…**. It lists the meal's logged items with their times; **Space out from the first time** fills the rest at a chosen interval. Changing a time there does not move anything, and **Undo** appears after saving. The same menu holds the meal's copy actions and **Create Meal from Diary**.
+
+### Importing a recipe as a meal
+
+Choose **Import recipe ingredients** in your meals library to turn a Mealie, Tandoor or Norish recipe into a normal editable meal. Review the ingredient-to-food matches and the amounts used for the whole dish. See [Recipe ingredient meals](/features/settings/external-providers#mealie-ingredient-meals) for setup, optional AI suggestions and Mealie nutrition sync.
+
+You can portion an imported meal by servings or by its finished cooked weight. For example, a whole dish containing **2,400 kcal** that weighs **1,800 g** after cooking provides **600 kcal** for a **450 g** portion. Enter the cooked whole-dish weight without the pot during import; enter the grams you actually ate when logging it. Cooking water changes the weight used for portioning, while ingredient nutrition determines the total calories.
+
+Adjust the ingredient amounts or swap a food in the meal editor for your next cooking session. Previously logged diary entries retain their saved nutrition. These local changes do not automatically update the original source recipe.

@@ -13,46 +13,68 @@ import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useCSSVariable } from 'uniwind';
 import DateTimePicker, { type DateType } from 'react-native-ui-datepicker';
 import Button from './ui/Button';
-import { sheetContainer, useSheetBackdrop } from './ui/sheetChrome';
+import {
+  sheetContainer,
+  useSheetBackdrop,
+  useSheetEdgeInsets,
+} from './ui/sheetChrome';
 import Icon from './Icon';
 import { useMealTypes } from '../hooks/useMealTypes';
 import { getLocalizedMealLabel } from '../constants/meals';
 import { getHistoricalMealTypeLabel } from '../utils/mealNutrition';
-import { formatDateLabel, getTodayDate } from '../utils/dateUtils';
+import { formatDateLabel } from '../utils/dateUtils';
 import { useCalendarPresentation } from '../utils/calendarLocalization';
-import { dayToPickerDate, localDateToDay } from '@workspace/shared';
+import { addDays, dayToPickerDate, localDateToDay } from '@workspace/shared';
 import type { CopyFoodEntriesPayload } from '../services/api/foodEntriesApi';
+
+const QUICK_TARGETS = ['now', 'today', 'tomorrow'] as const;
+export type QuickTarget = (typeof QUICK_TARGETS)[number];
+
+/** Copying one food instead of a whole meal: titled by the food's name. */
+export interface CopySingleFoodOptions {
+  foodName: string;
+}
 
 export interface CopyMealSheetRef {
   present: (
     sourceDate: string,
     sourceMealTypeId: string | null,
     sourceMealTypeName: string,
-    // Set to copy one logged food or meal instead of a whole meal slot. The
-    // sheet then opens on the item's own day and meal and allows copying onto
-    // them, which logs the item again.
-    itemName?: string
+    singleFood?: CopySingleFoodOptions
   ) => void;
   dismiss: () => void;
 }
 
-interface CopyMealSheetProps {
-  isPending?: boolean;
-  onCopy?: (payload: CopyFoodEntriesPayload) => void;
-  onCopyItem?: (target: {
-    targetDate: string;
-    targetMealTypeId: string;
-  }) => void;
+interface MoveMealAction {
+  onConfirm: (date: string, mealTypeId: string) => void;
+  onDismiss: () => void;
+  isDestinationDisabled: (date: string, mealTypeId: string) => boolean;
 }
 
+type CopyMealSheetProps = { isPending?: boolean } & (
+  | { move: MoveMealAction; onCopy?: never }
+  | {
+      move?: never;
+      /**
+       * `targetMealTypeId` is the picked meal type's id, for single-food copies;
+       * `quickTarget` is the quick choice behind the date, if one was used.
+       */
+      onCopy: (
+        payload: CopyFoodEntriesPayload,
+        target: { targetMealTypeId: string; quickTarget: QuickTarget | null }
+      ) => void;
+    }
+);
+
 const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
-  ({ isPending = false, onCopy, onCopyItem }, ref) => {
+  ({ isPending = false, onCopy, move }, ref) => {
     const { t, i18n: translationI18n } = useTranslation();
     const dateLocale = translationI18n.language.startsWith('pl')
       ? 'pl-PL'
       : 'en-US';
     const { presentation } = useCalendarPresentation();
     const bottomSheetRef = useRef<BottomSheetModal>(null);
+    const { sheetStyle } = useSheetEdgeInsets();
 
     const [surfaceBg, textMuted, accentPrimary, textPrimary, textSecondary] =
       useCSSVariable([
@@ -67,32 +89,36 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
       date: string;
       mealTypeId: string | null;
       mealTypeName: string;
-      itemName?: string;
+      singleFood?: CopySingleFoodOptions;
     } | null>(null);
     const [targetDate, setTargetDate] = useState<string>('');
     const [targetMealTypeId, setTargetMealTypeId] = useState<string | null>(
       null
     );
 
-    const { mealTypes } = useMealTypes();
+    const { mealTypes, defaultMealTypeId } = useMealTypes();
+    // The quick target the person tapped. It is about when to copy, so picking
+    // another meal keeps it; picking a calendar day by hand clears it.
+    const [quickTarget, setQuickTarget] = useState<QuickTarget | null>(null);
 
     useImperativeHandle(ref, () => ({
       present: (
         sourceDate: string,
         sourceMealTypeId: string | null,
         sourceMealTypeName: string,
-        itemName?: string
+        singleFood?: CopySingleFoodOptions
       ) => {
         setSource({
           date: sourceDate,
+          singleFood,
           mealTypeId: sourceMealTypeId,
           mealTypeName: sourceMealTypeName,
-          itemName,
         });
         // Default to the same slot the user is viewing; they pick a new date/meal
         // before copying.
         setTargetDate(sourceDate);
         setTargetMealTypeId(sourceMealTypeId);
+        setQuickTarget(null);
         bottomSheetRef.current?.present();
       },
       dismiss: () => bottomSheetRef.current?.dismiss(),
@@ -116,7 +142,36 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
         jsDate = new Date(date);
       }
       setTargetDate(localDateToDay(jsDate));
+      setQuickTarget(null);
     }, []);
+
+    const applyQuickTarget = useCallback(
+      (target: QuickTarget) => {
+        const today = localDateToDay(new Date());
+        setTargetDate(target === 'tomorrow' ? addDays(today, 1) : today);
+        // "Now" also picks the meal for the current time of day; Today and
+        // Tomorrow keep the meal already chosen.
+        if (target === 'now' && defaultMealTypeId) {
+          setTargetMealTypeId(defaultMealTypeId);
+        }
+        setQuickTarget(target);
+      },
+      [defaultMealTypeId]
+    );
+
+    const quickTargetLabel = useCallback(
+      (target: QuickTarget) => {
+        switch (target) {
+          case 'now':
+            return t('copyMeal.quick.now', { defaultValue: 'Now' });
+          case 'today':
+            return t('copyMeal.quick.today', { defaultValue: 'Today' });
+          case 'tomorrow':
+            return t('copyMeal.quick.tomorrow', { defaultValue: 'Tomorrow' });
+        }
+      },
+      [t]
+    );
 
     const dateValue = useMemo(
       () => (targetDate ? dayToPickerDate(targetDate) : new Date()),
@@ -145,11 +200,11 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
     }, [source, mealTypes, displayMealType, t]);
 
     const handleCopy = useCallback(() => {
-      if (!source || !targetDate || !targetMealTypeId) return;
-      if (source.itemName !== undefined) {
-        // The item endpoints take the meal type id, so there is no name
-        // ambiguity to guard against.
-        onCopyItem?.({ targetDate, targetMealTypeId });
+      if (isPending || !source || !targetDate || !targetMealTypeId) return;
+      if (move) {
+        if (!move.isDestinationDisabled(targetDate, targetMealTypeId)) {
+          move.onConfirm(targetDate, targetMealTypeId);
+        }
         return;
       }
       // The server /food-entries/copy endpoint matches meal types by NAME only
@@ -158,6 +213,21 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
       // share a name but differ by id stay unambiguous client-side.
       const targetType = mealTypes.find((mt) => mt.id === targetMealTypeId);
       if (!targetType) return;
+
+      // A single food is copied by meal-type id, so duplicate names do not
+      // matter for it.
+      if (source.singleFood) {
+        onCopy(
+          {
+            sourceDate: source.date,
+            sourceMealType: source.mealTypeName,
+            targetDate,
+            targetMealType: targetType.name,
+          },
+          { targetMealTypeId: targetType.id, quickTarget }
+        );
+        return;
+      }
 
       // A name-only endpoint cannot tell two same-named types apart. Block the
       // copy instead of silently copying to/from the wrong type.
@@ -184,26 +254,41 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
         return;
       }
 
-      onCopy?.({
-        sourceDate: source.date,
-        sourceMealType: source.mealTypeName,
-        targetDate,
-        targetMealType: targetType.name,
-      });
+      onCopy(
+        {
+          sourceDate: source.date,
+          sourceMealType: source.mealTypeName,
+          targetDate,
+          targetMealType: targetType.name,
+        },
+        { targetMealTypeId: targetType.id, quickTarget }
+      );
     }, [
       source,
       targetDate,
       targetMealTypeId,
       mealTypes,
       onCopy,
-      onCopyItem,
+      move,
+      isPending,
       t,
+      quickTarget,
     ]);
+
+    const actionLabel = move
+      ? t('diarySelection.move', { defaultValue: 'Move' })
+      : t('copyMeal.copy', { defaultValue: 'Copy' });
+    const pendingLabel = move
+      ? t('diarySelection.moving', { defaultValue: 'Moving…' })
+      : t('copyMeal.copying', { defaultValue: 'Copying...' });
 
     return (
       <BottomSheetModal
         ref={bottomSheetRef}
+        style={sheetStyle}
         enableDynamicSizing
+        onDismiss={move?.onDismiss}
+        enablePanDownToClose={!move || !isPending}
         enableContentPanningGesture={Platform.OS !== 'android'}
         backdropComponent={renderBackdrop}
         containerComponent={sheetContainer}
@@ -215,53 +300,76 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
             <View className="px-5">
               <View className="items-center mb-4">
                 <Text className="text-text-primary text-lg font-semibold text-center">
-                  {source.itemName !== undefined
-                    ? t('copyItem.title', {
-                        defaultValue: 'Copy {{name}}',
-                        name: source.itemName,
+                  {move
+                    ? t('diarySelection.moveTitle', {
+                        defaultValue: 'Move entries',
                       })
-                    : t('copyMeal.title', {
-                        defaultValue: 'Copy meal: {{meal}}',
-                        meal: sourceTitle,
-                      })}
+                    : source.singleFood
+                      ? t('copyMeal.foodTitle', {
+                          defaultValue: 'Copy food: {{food}}',
+                          food: source.singleFood.foodName,
+                        })
+                      : t('copyMeal.title', {
+                          defaultValue: 'Copy meal: {{meal}}',
+                          meal: sourceTitle,
+                        })}
                 </Text>
                 <Text className="text-text-secondary text-sm mt-1 text-center">
-                  {source.itemName !== undefined
-                    ? t('copyItem.from', {
-                        defaultValue: '{{meal}}, {{date}}',
-                        meal: sourceTitle,
-                        date: formatDateLabel(source.date, t, dateLocale),
-                      })
-                    : t('copyMeal.sourceDate', {
-                        defaultValue: 'Source date: {{date}}',
-                        date: formatDateLabel(source.date, t, dateLocale),
-                      })}
+                  {t('copyMeal.sourceDate', {
+                    defaultValue: 'Source date: {{date}}',
+                    date: formatDateLabel(source.date, t, dateLocale),
+                  })}
                 </Text>
               </View>
 
-              {/* Target date */}
-              <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-xs font-semibold uppercase text-text-muted">
-                  {t('copyMeal.targetDate', { defaultValue: 'Target date' })}
-                </Text>
-                {source.itemName !== undefined &&
-                  targetDate !== getTodayDate() && (
+              {/* Quick targets */}
+              <Text className="text-xs font-semibold uppercase text-text-muted mb-2">
+                {move
+                  ? t('diarySelection.moveTo', { defaultValue: 'Move to' })
+                  : t('copyMeal.copyTo', { defaultValue: 'Copy to' })}
+              </Text>
+              <View className="flex-row flex-wrap gap-2 mb-4">
+                {/* Now logs a single food at the current time. The meal copy
+                    endpoint keeps each entry's own time, so a whole meal gets
+                    Today and Tomorrow only. */}
+                {QUICK_TARGETS.filter(
+                  (target) => source.singleFood || target !== 'now'
+                ).map((target) => {
+                  const isSelected = quickTarget === target;
+                  const label = quickTargetLabel(target);
+                  return (
                     <TouchableOpacity
+                      key={target}
                       accessibilityRole="button"
-                      accessibilityLabel={t('copyItem.today', {
-                        defaultValue: 'Today',
-                      })}
-                      onPress={() => setTargetDate(getTodayDate())}
+                      accessibilityLabel={label}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => applyQuickTarget(target)}
                       activeOpacity={0.7}
-                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                      className="px-3 py-1 rounded-full bg-raised border border-border-subtle"
+                      testID={`copy-meal-quick-${target}`}
+                      className={`px-4 py-2 rounded-full border ${
+                        isSelected
+                          ? 'bg-accent-primary border-accent-primary'
+                          : 'bg-raised border-border-subtle'
+                      }`}
                     >
-                      <Text className="text-sm font-semibold text-accent-primary">
-                        {t('copyItem.today', { defaultValue: 'Today' })}
+                      <Text
+                        className={`text-sm ${
+                          isSelected
+                            ? 'text-white font-semibold'
+                            : 'text-text-primary'
+                        }`}
+                      >
+                        {label}
                       </Text>
                     </TouchableOpacity>
-                  )}
+                  );
+                })}
               </View>
+
+              {/* Target date */}
+              <Text className="text-xs font-semibold uppercase text-text-muted mb-1">
+                {t('copyMeal.targetDate', { defaultValue: 'Target date' })}
+              </Text>
               <DateTimePicker
                 mode="single"
                 date={dateValue}
@@ -342,22 +450,31 @@ const CopyMealSheet = forwardRef<CopyMealSheetRef, CopyMealSheetProps>(
               <Button
                 variant="primary"
                 onPress={handleCopy}
-                accessibilityLabel={t('copyMeal.copy', {
-                  defaultValue: 'Copy',
-                })}
+                accessibilityLabel={actionLabel}
                 disabled={
                   isPending ||
                   !targetDate ||
                   !targetMealTypeId ||
-                  (source.itemName === undefined &&
-                    source.date === targetDate &&
-                    source.mealTypeId === targetMealTypeId)
+                  // Copying a whole meal onto itself does nothing useful, but a
+                  // single food can be logged again in the same meal.
+                  (move
+                    ? move.isDestinationDisabled(targetDate, targetMealTypeId)
+                    : !source.singleFood &&
+                      source.date === targetDate &&
+                      source.mealTypeId === targetMealTypeId)
                 }
               >
-                {isPending
-                  ? t('copyMeal.copying', { defaultValue: 'Copying...' })
-                  : t('copyMeal.copy', { defaultValue: 'Copy' })}
+                {isPending ? pendingLabel : actionLabel}
               </Button>
+              {move && (
+                <Button
+                  variant="ghost"
+                  onPress={() => bottomSheetRef.current?.dismiss()}
+                  disabled={isPending}
+                >
+                  {t('common.cancel', { defaultValue: 'Cancel' })}
+                </Button>
+              )}
             </View>
           )}
         </BottomSheetScrollView>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -63,14 +63,16 @@ const FoodImageWebSearchModal: React.FC<FoodImageWebSearchModalProps> = ({
 
   // Each opening starts from the food's current name and searches it at once:
   // opening the modal is the request to search.
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(visible);
+  if (visible !== wasOpen) {
+    setWasOpen(visible);
     if (visible) {
       setDraft(initialQuery);
       setSubmitted(initialQuery.trim());
       setPickingUrl(null);
       setPickError(null);
     }
-  }, [visible, initialQuery]);
+  }
 
   const search = useFoodImageSearch(visible ? submitted : '');
   const download = useDownloadFoodImage();

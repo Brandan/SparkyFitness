@@ -9,7 +9,7 @@ import type { DailyGoals } from '../types/goals';
 import type { MealType } from '../types/mealTypes';
 import Icon from './Icon';
 import { MEAL_CONFIG } from '../constants/meals';
-import SwipeableFoodRow from './SwipeableFoodRow';
+import SwipeableFoodRow, { type FoodRowSelection } from './SwipeableFoodRow';
 import {
   PlannedAddAllButton,
   PlannedMealRow,
@@ -27,9 +27,13 @@ import {
   type MealGroup,
 } from '../utils/mealNutrition';
 import { useEnergyUnit } from '../hooks/useEnergyUnit';
+import { usePreferences } from '../hooks/usePreferences';
+import { formatTimeLabel } from '../utils/entryTimeDisplay';
 import { energyUnitLabel, roundedEnergy } from '../utils/energyUnit';
 
 interface FoodSummaryProps {
+  onAddToMeal?: (id: string) => void;
+  renderMealActions?: (group: MealGroup) => React.ReactNode;
   foodEntries: FoodEntry[];
   /** Planned items for the day; each shows inside its own meal's card. */
   planned?: { items: PlannedMealItem[]; date: string };
@@ -39,6 +43,7 @@ interface FoodSummaryProps {
   onAddFood?: () => void;
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
+  getRowSelection?: (entry: FoodEntry) => FoodRowSelection | undefined;
   onPressMealType?: (
     mealTypeId: string | null,
     mealTypeName: string,
@@ -46,12 +51,23 @@ interface FoodSummaryProps {
   ) => void;
 }
 
+const MEAL_EMOJIS: Record<string, string> = {
+  breakfast: '☕',
+  lunch: '🥪',
+  snack: '🍏',
+  snacks: '🍏',
+  dinner: '🍽️',
+};
+
 interface MealSectionProps {
+  onAdd?: () => void;
+  actions?: React.ReactNode;
   group: MealGroup;
   plannedItems: PlannedMealItem[];
   plannedDate?: string;
   goals?: DailyGoals;
   calorieGoal?: number;
+  getRowSelection?: FoodSummaryProps['getRowSelection'];
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
   onPressMealType?: (
@@ -59,6 +75,8 @@ interface MealSectionProps {
     mealTypeName: string,
     entries: FoodEntry[]
   ) => void;
+  isFirst?: boolean;
+  isLast?: boolean;
 }
 
 const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
@@ -70,7 +88,7 @@ const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
       accessibilityLabel={t('foodSummary.tapToAddFood', {
         defaultValue: 'Tap to add food',
       })}
-      className="bg-surface rounded-xl p-4 mb-2 shadow-sm items-center py-6"
+      className="rounded-xl p-4 mb-2 items-center py-6 border border-dashed border-border-strong"
     >
       <Text className="text-text-muted text-base">
         {t('foodSummary.tapToAddFood', { defaultValue: 'Tap to add food' })}
@@ -83,14 +101,23 @@ const MealSection: React.FC<MealSectionProps> = ({
   group,
   plannedItems,
   plannedDate,
+  actions,
+  onAdd,
   goals,
   calorieGoal,
   onAdjustServing,
   onCopyEntry,
   onPressMealType,
-}) => {
+  getRowSelection,
+  isFirst = false,
+  isLast = false,
+}: MealSectionProps) => {
   const { t } = useTranslation();
   const accentPrimary = useCSSVariable('--color-accent-primary') as string;
+
+  const emoji = group.isSystem
+    ? MEAL_EMOJIS[group.name.toLowerCase()]
+    : undefined;
 
   const label = getMealGroupLabel(group, t);
   // Single canonical MEAL_CONFIG lookup (read once, reuse both fields). A
@@ -102,6 +129,11 @@ const MealSection: React.FC<MealSectionProps> = ({
   const icon = systemConfig?.icon ?? 'meal-snack';
 
   const energyUnit = useEnergyUnit();
+  const { preferences } = usePreferences();
+  const startTime = formatTimeLabel(
+    group.defaultTime,
+    preferences?.time_format
+  );
   const totalCalories = calculateMealNutrition(group.entries).values.calories;
   const targetCalories = React.useMemo(
     () => getMealTargetCalories(group.name, group.isSystem, goals, calorieGoal),
@@ -177,7 +209,16 @@ const MealSection: React.FC<MealSectionProps> = ({
 
   const headerContent = (
     <>
-      <Icon name={icon} size={18} color={accentPrimary} />
+      {/* The meal icon sits on the timeline rail that runs past its entries. */}
+      <View className="w-9 h-9 rounded-full bg-surface items-center justify-center">
+        <View className="w-full h-full rounded-full bg-accent-primary/10 items-center justify-center">
+          {emoji ? (
+            <Text className="text-xl leading-none">{emoji}</Text>
+          ) : (
+            <Icon name={icon} size={18} color={accentPrimary} />
+          )}
+        </View>
+      </View>
       <View className="flex-1">
         <Text
           className="text-base font-bold text-text-secondary"
@@ -185,6 +226,14 @@ const MealSection: React.FC<MealSectionProps> = ({
         >
           {label}
         </Text>
+        {startTime && (
+          <Text className="text-xs text-text-muted">
+            {t('foodSummary.fromTime', {
+              defaultValue: 'from {{time}}',
+              time: startTime,
+            })}
+          </Text>
+        )}
         {showPlanned || showCalories ? (
           <View className="flex-row flex-wrap items-center gap-2 mt-1">
             {showPlanned && (
@@ -238,14 +287,24 @@ const MealSection: React.FC<MealSectionProps> = ({
   ) : null;
 
   return (
-    <View className="bg-surface rounded-xl p-4 overflow-hidden shadow-sm">
-      <View className="flex-row items-center">
+    <View className="bg-surface rounded-xl px-4 py-2 shadow-sm relative">
+      {/* Timeline vertical rail: runs through the header and entries, bridging across the gap to the next meal card */}
+      <View
+        className="absolute bg-border"
+        style={{
+          left: 33.5,
+          width: 1,
+          top: isFirst ? 34 : -8,
+          bottom: isLast ? 28 : -8,
+        }}
+      />
+      <View className="flex-row items-center gap-2">
         {canOpenDetail && !reordering ? (
           <Pressable
             onPress={() =>
               onPressMealType?.(group.mealTypeId, group.name, group.entries)
             }
-            className="flex-1 flex-row gap-2 mb-3 items-center"
+            className="flex-1 flex-row gap-2 items-center"
             accessibilityRole="button"
             accessibilityLabel={t('foodSummary.nutritionBreakdown', {
               defaultValue: '{{label}} nutrition breakdown',
@@ -255,85 +314,108 @@ const MealSection: React.FC<MealSectionProps> = ({
             {headerContent}
           </Pressable>
         ) : (
-          <View className="flex-1 flex-row gap-2 mb-3 items-center">
+          <View className="flex-1 flex-row gap-2 items-center">
             {headerContent}
           </View>
         )}
-        {reorderButton ? (
-          <View className="mb-3 ml-1">{reorderButton}</View>
-        ) : null}
-      </View>
-      {reordering
-        ? displayRows.map((row, index) => (
-            <View
-              key={row.key}
-              className="flex-row items-center gap-2 border-b border-border-subtle py-1"
-            >
-              <View className="flex-1">
-                <Text className="text-md text-text-primary" numberOfLines={1}>
-                  {row.name}
-                </Text>
-                {row.type === 'planned' ? (
-                  <Text className="text-xs font-semibold uppercase text-text-muted">
-                    {t('plannedMeals.title', { defaultValue: 'Planned' })}
-                  </Text>
-                ) : null}
-              </View>
-              <Pressable
-                onPress={() => move(index, -1)}
-                disabled={index === 0 || setOrder.isPending}
-                accessibilityRole="button"
-                accessibilityLabel={t('foodSummary.moveUp', {
-                  defaultValue: 'Move {{name}} up',
-                  name: row.name,
-                })}
-                className="h-11 w-11 items-center justify-center"
-                style={{ opacity: index === 0 ? 0.3 : 1 }}
-              >
-                <Icon name="chevron-up" size={18} color={accentPrimary} />
-              </Pressable>
-              <Pressable
-                onPress={() => move(index, 1)}
-                disabled={
-                  index === displayRows.length - 1 || setOrder.isPending
-                }
-                accessibilityRole="button"
-                accessibilityLabel={t('foodSummary.moveDown', {
-                  defaultValue: 'Move {{name}} down',
-                  name: row.name,
-                })}
-                className="h-11 w-11 items-center justify-center"
-                style={{ opacity: index === displayRows.length - 1 ? 0.3 : 1 }}
-              >
-                <Icon name="chevron-down" size={18} color={accentPrimary} />
-              </Pressable>
+        {reorderButton ? <View className="ml-1">{reorderButton}</View> : null}
+        {onAdd && !reordering && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              label + ', ' + t('diary.addFood', { defaultValue: 'Add Food' })
+            }
+            hitSlop={8}
+            onPress={onAdd}
+            className="w-11 h-11 items-center justify-center"
+          >
+            <View className="h-7 w-7 rounded-full bg-accent-primary/10 items-center justify-center">
+              <Icon name="add" size={19} color={accentPrimary} />
             </View>
-          ))
-        : displayRows.map((row) =>
-            row.type === 'logged' ? (
-              <SwipeableFoodRow
+          </Pressable>
+        )}
+      </View>
+      <View>
+        {reordering
+          ? displayRows.map((row, index) => (
+              <View
                 key={row.key}
-                entry={row.entry}
-                nutrition={calculateEntryNutrition(row.entry)}
-                onAdjustServing={onAdjustServing}
-                onCopy={onCopyEntry}
-              />
-            ) : (
-              <PlannedMealRow
-                key={row.key}
-                item={row.item}
-                date={plannedDate ?? ''}
-              />
-            )
-          )}
-      {plannedDate && !reordering ? (
-        <PlannedAddAllButton items={plannedItems} date={plannedDate} />
-      ) : null}
+                className="flex-row items-center gap-2 border-b border-border-subtle py-1"
+              >
+                <View className="flex-1">
+                  <Text className="text-md text-text-primary" numberOfLines={1}>
+                    {row.name}
+                  </Text>
+                  {row.type === 'planned' ? (
+                    <Text className="text-xs font-semibold uppercase text-text-muted">
+                      {t('plannedMeals.title', { defaultValue: 'Planned' })}
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  onPress={() => move(index, -1)}
+                  disabled={index === 0 || setOrder.isPending}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('foodSummary.moveUp', {
+                    defaultValue: 'Move {{name}} up',
+                    name: row.name,
+                  })}
+                  className="h-11 w-11 items-center justify-center"
+                  style={{ opacity: index === 0 ? 0.3 : 1 }}
+                >
+                  <Icon name="chevron-up" size={18} color={accentPrimary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => move(index, 1)}
+                  disabled={
+                    index === displayRows.length - 1 || setOrder.isPending
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t('foodSummary.moveDown', {
+                    defaultValue: 'Move {{name}} down',
+                    name: row.name,
+                  })}
+                  className="h-11 w-11 items-center justify-center"
+                  style={{
+                    opacity: index === displayRows.length - 1 ? 0.3 : 1,
+                  }}
+                >
+                  <Icon name="chevron-down" size={18} color={accentPrimary} />
+                </Pressable>
+              </View>
+            ))
+          : displayRows.map((row) => (
+              <View key={row.key} className="flex-row items-center">
+                <View className="w-9 items-center">
+                  <View className="w-2.5 h-2.5 rounded-full border-2 border-accent-primary bg-surface" />
+                </View>
+                <View className="flex-1 ml-2">
+                  {row.type === 'logged' ? (
+                    <SwipeableFoodRow
+                      entry={row.entry}
+                      nutrition={calculateEntryNutrition(row.entry)}
+                      onAdjustServing={onAdjustServing}
+                      onCopy={onCopyEntry}
+                      selection={getRowSelection?.(row.entry)}
+                    />
+                  ) : (
+                    <PlannedMealRow item={row.item} date={plannedDate ?? ''} />
+                  )}
+                </View>
+              </View>
+            ))}
+        {plannedDate && !reordering ? (
+          <PlannedAddAllButton items={plannedItems} date={plannedDate} />
+        ) : null}
+        {actions}
+      </View>
     </View>
   );
 };
 
 const FoodSummary: React.FC<FoodSummaryProps> = ({
+  renderMealActions,
+  onAddToMeal,
   foodEntries,
   planned,
   mealTypes,
@@ -343,27 +425,29 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
   onAdjustServing,
   onCopyEntry,
   onPressMealType,
+  getRowSelection,
 }) => {
   const plannedItems = planned?.items ?? [];
-  if (foodEntries.length === 0 && plannedItems.length === 0) {
-    return <EmptyState onAddFood={onAddFood} />;
-  }
 
-  // groupFoodEntriesByMealType only creates groups that have entries; a meal
-  // with only planned items gets an empty group so its items have a card.
+  // groupFoodEntriesByMealType only creates groups that have entries (plus the
+  // empty ones the timeline asks for); a meal with only planned items gets an
+  // empty group so its items have a card.
   const groups = addPlannedOnlyGroups(
-    groupFoodEntriesByMealType(foodEntries, mealTypes),
+    groupFoodEntriesByMealType(
+      foodEntries,
+      mealTypes,
+      Boolean(renderMealActions)
+    ),
     mealTypes,
     plannedItems
   );
-
   if (groups.length === 0) {
     return <EmptyState onAddFood={onAddFood} />;
   }
 
   return (
     <View className="gap-2 mb-2">
-      {groups.map((group) => (
+      {groups.map((group, index) => (
         <MealSection
           key={
             group.mealTypeId
@@ -375,11 +459,22 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
             (item) => item.meal_type_id === group.mealTypeId
           )}
           plannedDate={planned?.date}
+          onAdd={
+            onAddToMeal &&
+            mealTypes.some((meal) => meal.id === group.mealTypeId) &&
+            group.mealTypeId
+              ? onAddToMeal.bind(null, group.mealTypeId)
+              : undefined
+          }
+          actions={renderMealActions?.(group)}
           goals={goals}
           calorieGoal={calorieGoal}
           onAdjustServing={onAdjustServing}
           onCopyEntry={onCopyEntry}
           onPressMealType={onPressMealType}
+          getRowSelection={getRowSelection}
+          isFirst={index === 0}
+          isLast={index === groups.length - 1}
         />
       ))}
     </View>
