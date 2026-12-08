@@ -1,7 +1,6 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,7 +36,10 @@ import {
   createMealType,
   updateMealType,
   deleteMealType,
+  setMealTypeOrder,
 } from '../services/api/mealTypesApi';
+import { serverOnScreen } from '../hooks/serverOnScreen';
+import type { ServerConfig } from '../services/storage';
 import { addLog } from '../services/LogService';
 import Icon from '../components/Icon';
 import Switch from '../components/ui/Switch';
@@ -60,17 +62,6 @@ import {
 import type { IconName } from '../components/Icon';
 import type { MealType } from '../types/mealTypes';
 import type { RootStackScreenProps } from '../types/navigation';
-import {
-  assignCustomTypesToGaps,
-  buildUnifiedList,
-  deriveGapsFromUnified,
-  DEFAULT_CREATE_GAP,
-  MAX_CUSTOM_PER_GAP,
-  GAP_USER_LABEL,
-  GAP_SLOT_RANGE,
-  slotsForGap,
-  type MealGapKey,
-} from '../utils/mealTypeSlots';
 
 type MealTypeSettingsScreenProps = RootStackScreenProps<'MealTypeSettings'>;
 
@@ -87,16 +78,12 @@ function getSystemMealTypeIcon(name: string): IconName {
 }
 
 /**
- * Module-scope CUSTOM meal-type row (stable component identity; gesture-driven).
- * System rows are rendered by the module-scope SystemMealTypeRow below — both
- * share `useReorderRowPreviewStyle` so the WHOLE unified list opens a real live
- * gap preview during a drag (active row floats, every other row springs one
- * stride toward the origin as the finger crosses it). System rows therefore
- * PARTICIPATE in the transient preview as passive siblings, but stay
- * non-draggable and their persisted anchors are never rewritten — only custom
- * sort_order is ever persisted (see moveCustomType / doPersist).
+ * One meal type row. Every row, the default meals included, has a drag
+ * handle: the order is the person's own (stored per person on the server), so
+ * moving Snacks below Dinner changes nothing for anyone else. Default meals
+ * keep their icon beside the handle so they still read as the built-in ones.
  */
-const CustomMealTypeRow: React.FC<{
+const MealTypeRow: React.FC<{
   mt: MealType;
   index: number;
   totalRows: number;
@@ -105,6 +92,7 @@ const CustomMealTypeRow: React.FC<{
   onTime: (mt: MealType) => void;
   onMove: (fromIndex: number, toIndex: number) => void;
   onToggleVisibility: (mt: MealType, value: boolean) => void;
+  accentColor: string;
   textMuted: string;
   textSecondary: string;
   activeDragIndex: SharedValue<number>;
@@ -121,6 +109,7 @@ const CustomMealTypeRow: React.FC<{
   onTime,
   onMove,
   onToggleVisibility,
+  accentColor,
   textMuted,
   textSecondary,
   activeDragIndex,
@@ -129,6 +118,11 @@ const CustomMealTypeRow: React.FC<{
   targetIndex,
   strides,
 }) => {
+  const isSystem = mt.user_id === null;
+  // Default meals show their translated label; a custom name stays literal.
+  const label = isSystem ? getMealTypeDisplayLabel(mt, t) : mt.name;
+  const kind = isSystem ? 'system' : 'custom';
+
   const dragGesture = createReorderRowPanGesture({
     index,
     activeDragIndex,
@@ -158,7 +152,7 @@ const CustomMealTypeRow: React.FC<{
   return (
     <Animated.View
       key={mt.id}
-      testID={`meal-type-custom-${mt.id}`}
+      testID={`meal-type-${kind}-${mt.id}`}
       className="flex-row items-center bg-surface border-b border-border/40"
       style={[previewStyle, { height: ROW_HEIGHT }]}
     >
@@ -169,7 +163,7 @@ const CustomMealTypeRow: React.FC<{
           accessibilityRole="adjustable"
           accessibilityLabel={t('mealTypeSettings.reorder', {
             defaultValue: 'Reorder {{name}}',
-            name: mt.name,
+            name: label,
           })}
           accessibilityActions={[
             {
@@ -188,21 +182,30 @@ const CustomMealTypeRow: React.FC<{
           <Icon name="reorder-handle" size={22} color={textMuted} />
         </View>
       </GestureDetector>
+      {isSystem ? (
+        <View className="pr-3">
+          <Icon
+            name={getSystemMealTypeIcon(mt.name)}
+            size={22}
+            color={accentColor}
+          />
+        </View>
+      ) : null}
       <TouchableOpacity
         className="flex-1 py-3 flex-shrink"
         onPress={() => onEdit(mt)}
         activeOpacity={0.6}
         accessibilityLabel={t('mealTypeSettings.edit', {
           defaultValue: 'Edit {{name}}',
-          name: mt.name,
+          name: label,
         })}
-        testID={`edit-custom-${mt.id}`}
+        testID={`edit-${kind}-${mt.id}`}
       >
         <Text
           className="text-base text-text-primary font-medium"
           numberOfLines={1}
         >
-          {mt.name}
+          {label}
         </Text>
       </TouchableOpacity>
       <MealTypeTimeCell
@@ -217,104 +220,7 @@ const CustomMealTypeRow: React.FC<{
           onValueChange={(val) => onToggleVisibility(mt, val)}
           accessibilityLabel={t('mealTypeSettings.visible', {
             defaultValue: 'Visible {{name}}',
-            name: mt.name,
-          })}
-        />
-      </View>
-    </Animated.View>
-  );
-};
-
-/**
- * Module-scope SYSTEM meal-type row: an ANIMATED shell (so it can visually
- * shift as a passive sibling during a drag preview) but with NO drag gesture,
- * NO drag handle and NO accessibility reorder actions — system anchors are
- * fixed in data/reorder semantics and can never become active. The shared
- * preview hook only ever yields 0 for it as the active row, and the shift
- * range excludes the active index, so it can never be dragged.
- */
-const SystemMealTypeRow: React.FC<{
-  mt: MealType;
-  index: number;
-  onEdit: (mt: MealType) => void;
-  onTime: (mt: MealType) => void;
-  onToggleVisibility: (mt: MealType, value: boolean) => void;
-  accentColor: string;
-  textSecondary: string;
-  activeDragIndex: SharedValue<number>;
-  panY: SharedValue<number>;
-  committingTranslate: SharedValue<number>;
-  targetIndex: SharedValue<number>;
-  strides: number[];
-  t: ReturnType<typeof useTranslation>['t'];
-}> = ({
-  mt,
-  index,
-  t,
-  onEdit,
-  onTime,
-  onToggleVisibility,
-  accentColor,
-  textSecondary,
-  activeDragIndex,
-  panY,
-  committingTranslate,
-  targetIndex,
-  strides,
-}) => {
-  const previewStyle = useReorderRowPreviewStyle(
-    index,
-    activeDragIndex,
-    panY,
-    committingTranslate,
-    targetIndex,
-    strides
-  );
-
-  return (
-    <Animated.View
-      key={mt.id}
-      className="flex-row items-center bg-surface border-b border-border/40"
-      style={[previewStyle, { height: ROW_HEIGHT }]}
-      testID={`meal-type-system-${mt.id}`}
-    >
-      <View className="px-4 py-3">
-        <Icon
-          name={getSystemMealTypeIcon(mt.name)}
-          size={22}
-          color={accentColor}
-        />
-      </View>
-      <TouchableOpacity
-        className="flex-1 py-3 flex-shrink"
-        onPress={() => onEdit(mt)}
-        activeOpacity={0.6}
-        accessibilityLabel={t('mealTypeSettings.edit', {
-          defaultValue: 'Edit {{name}}',
-          name: getMealTypeDisplayLabel(mt, t),
-        })}
-        testID={`edit-system-${mt.id}`}
-      >
-        <Text
-          className="text-base text-text-primary font-medium"
-          numberOfLines={1}
-        >
-          {getMealTypeDisplayLabel(mt, t)}
-        </Text>
-      </TouchableOpacity>
-      <MealTypeTimeCell
-        mealType={mt}
-        onPress={() => onTime(mt)}
-        textSecondary={textSecondary}
-        t={t}
-      />
-      <View className="pr-4 pl-1">
-        <Switch
-          value={mt.is_visible}
-          onValueChange={(val) => onToggleVisibility(mt, val)}
-          accessibilityLabel={t('mealTypeSettings.visible', {
-            defaultValue: 'Visible {{name}}',
-            name: getMealTypeDisplayLabel(mt, t),
+            name: label,
           })}
         />
       </View>
@@ -616,62 +522,36 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
     [updateMutation, queryClient]
   );
 
-  const { systemTypes, customTypes } = useMemo(() => {
-    const types = mealTypes ?? [];
-    return {
-      systemTypes: types.filter((mt) => mt.user_id === null),
-      customTypes: types.filter((mt) => mt.user_id !== null),
-    };
-  }, [mealTypes]);
-
-  // Always-current custom types for the persistence worker, so a long-running
-  // worker never persists writes built from a STALE closure (CodeRabbit:
-  // "no stale closure over old customTypes").
-  const customTypesRef = useRef(customTypes);
-  useLayoutEffect(() => {
-    customTypesRef.current = customTypes;
-  });
-
   /**
-   * Optimistic gap assignment while a reorder is pending (gapKey → ordered ids).
-   * null = follow the server sort_order. Cleared when the persisted state is
-   * reconciled (success writes cache + clears; failure clears + refetches).
+   * The order shown while a reorder is being saved (ids top to bottom). null
+   * follows the server, which answers each person's own order as sort_order.
+   * Cleared once the newest order is saved (or failed and was reconciled).
    */
-  const [gapOverride, setGapOverride] = useState<Record<
-    MealGapKey,
-    string[]
-  > | null>(null);
+  const [orderOverride, setOrderOverride] = useState<string[] | null>(null);
 
-  const serverGaps = useMemo(
-    () => assignCustomTypesToGaps(customTypes),
-    [customTypes]
-  );
-
-  const currentGaps = useMemo<Record<MealGapKey, MealType[]>>(() => {
-    if (!gapOverride) return serverGaps;
-    const byId = new Map(customTypes.map((mt) => [mt.id, mt]));
-    const out = {} as Record<MealGapKey, MealType[]>;
-    for (const key of Object.keys(serverGaps) as MealGapKey[]) {
-      out[key] = (gapOverride[key] ?? [])
+  const rows = useMemo(() => {
+    const types = [...(mealTypes ?? [])].sort(
+      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    );
+    if (!orderOverride) return types;
+    const byId = new Map(types.map((mt) => [mt.id, mt]));
+    const placed = new Set(orderOverride);
+    return [
+      ...orderOverride
         .map((id) => byId.get(id))
-        .filter((mt): mt is MealType => mt != null);
-    }
-    return out;
-  }, [serverGaps, gapOverride, customTypes]);
+        .filter((mt): mt is MealType => mt != null),
+      // A meal that arrived after the drag (created meanwhile) goes last.
+      ...types.filter((mt) => !placed.has(mt.id)),
+    ];
+  }, [mealTypes, orderOverride]);
 
-  /** Unified visual rows (anchors fixed, customs per current gaps). */
-  const unifiedRows = useMemo(
-    () => buildUnifiedList(systemTypes, currentGaps),
-    [systemTypes, currentGaps]
-  );
-
-  // Drag geometry over the unified rows. Anchors and customs share the same row height,
-  // so every row has the same stride.
-  const { strides, offsets } = useReorderRowGeometry(unifiedRows.length);
+  // Drag geometry over the rows. Every row has the same height, so every row
+  // has the same stride.
+  const { strides, offsets } = useReorderRowGeometry(rows.length);
   const activeDragIndex = useSharedValue(-1);
   const panY = useSharedValue(0);
   // Commit handoff: holds the active row's final translate until the new
-  // unified order has rendered (see CustomMealTypeRow onEnd).
+  // order has rendered (see the post-render effect below).
   const committingTranslate = useSharedValue(0);
 
   // LIVE UI-thread drop target (WorkoutReorderList pattern): recomputed on
@@ -690,64 +570,45 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
         )
   );
 
-  /** Generation of the currently displayed optimistic order (incremented on
-   * every accepted move). A persisted snapshot carries the generation it was
-   * created from; stale completions must never clear a NEWER override. */
+  /** Generation of the order on screen (incremented on every accepted move).
+   * A save carries the generation it was made from; a stale completion never
+   * clears a NEWER override. */
   const orderGenerationRef = useRef(0);
   const latestOrderRef = useRef<{
     generation: number;
-    order: Record<MealGapKey, string[]>;
+    ids: string[];
+    server: ServerConfig | null;
   } | null>(null);
   const workerRunningRef = useRef(false);
-  // Post-render commit handoff: set by moveCustomType, consumed by an effect
-  // AFTER the new unifiedRows have rendered.
+  // Post-render commit handoff: set by a move, consumed by an effect AFTER
+  // the new rows have rendered.
   const pendingDragResetRef = useRef(false);
 
-  /** Persists one concrete gap assignment (direct API calls, no generic
-   * mutation callbacks). Success writes the cache + one invalidate; failure
-   * logs once, shows one reorder error and reconciles. Never retried
-   * automatically — a newer user order supersedes it after reconciliation.
-   *
-   * A stale completion must never erase newer visual state: `gapOverride` is
-   * cleared only when the persisted generation is still the CURRENT displayed
-   * generation AND no newer desired order exists. On failure the same rule
-   * applies — if a newer optimistic order exists it is preserved and then
-   * persisted deterministically by the worker. */
+  /** Saves one whole order with a single request. Success copies the saved
+   * positions into the cache; failure logs once, shows one reorder error and
+   * reconciles. Never retried automatically: a newer order supersedes it. */
   const doPersist = useCallback(
-    async (
-      gapsToPersist: Record<MealGapKey, MealType[]>,
-      generation: number
-    ) => {
-      // ABSOLUTE snapshot persistence: every custom type in every gap is
-      // written with its canonical slot, independent of the (possibly stale)
-      // cached sort_order. This guarantees the newest visual order is fully
-      // representable after reconciliation and never depends on stale data.
-      const writes: { id: string; sort_order: number }[] = [];
-      for (const key of Object.keys(gapsToPersist) as MealGapKey[]) {
-        const list = gapsToPersist[key];
-        const slots = slotsForGap(key, list.length);
-        list.forEach((mt, i) => {
-          writes.push({ id: mt.id, sort_order: slots[i] });
-        });
-      }
-      if (writes.length === 0) return;
+    async (ids: string[], generation: number, server: ServerConfig | null) => {
+      const isNewest = () =>
+        generation === orderGenerationRef.current &&
+        latestOrderRef.current === null;
       try {
-        for (const write of writes) {
-          await updateMealType(write.id, { sort_order: write.sort_order });
+        if (!server) {
+          // The account this order belongs to is not known any more (a
+          // server switch); never send it to whichever server is active now.
+          throw new Error('No server for this meal order');
         }
-        queryClient.setQueryData<MealType[]>(mealTypesQueryKey, (old) => {
-          const byId = new Map(writes.map((w) => [w.id, w.sort_order]));
-          return (old ?? []).map((mt) =>
-            byId.has(mt.id) ? { ...mt, sort_order: byId.get(mt.id)! } : mt
+        const saved = await setMealTypeOrder(ids, server);
+        const positions = new Map(saved.map((mt) => [mt.id, mt.sort_order]));
+        if (isNewest()) {
+          queryClient.setQueryData<MealType[]>(mealTypesQueryKey, (old) =>
+            (old ?? []).map((mt) =>
+              positions.has(mt.id)
+                ? { ...mt, sort_order: positions.get(mt.id)! }
+                : mt
+            )
           );
-        });
-        // Clear ONLY if this generation is still displayed and no newer
-        // desired order exists.
-        if (
-          generation === orderGenerationRef.current &&
-          latestOrderRef.current === null
-        ) {
-          setGapOverride(null);
+          setOrderOverride(null);
         }
         invalidate();
       } catch (err) {
@@ -761,14 +622,8 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
             defaultValue: 'Failed to reorder meal types',
           }),
         });
-        // Never clear a NEWER optimistic override. If no newer order exists
-        // this generation is still displayed, so reconcile it back to the
-        // server state.
-        if (
-          generation === orderGenerationRef.current &&
-          latestOrderRef.current === null
-        ) {
-          setGapOverride(null);
+        if (isNewest()) {
+          setOrderOverride(null);
         }
         invalidate();
       }
@@ -778,31 +633,17 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
 
   /**
    * ONE active persistence worker. `latestOrderRef` holds the newest accepted
-   * visual order (with its generation); `workerRunningRef` guarantees only a
-   * single worker is alive at a time. Moves while a worker is running simply
-   * update the desired order — the running worker drains it in a loop, so the
-   * newest order is persisted exactly once (no duplicate persistence of the
-   * same logical order, no second worker, no stale closure over old
-   * customTypes). An older sequence can never finish after a newer one.
+   * order; moves while a save runs only replace it, and the running worker
+   * drains it in a loop, so the newest order is the last one sent and an older
+   * save can never finish after a newer one.
    */
   const persistWorker = useCallback(async () => {
     workerRunningRef.current = true;
     try {
       while (latestOrderRef.current) {
-        const { generation, order } = latestOrderRef.current;
+        const { generation, ids, server } = latestOrderRef.current;
         latestOrderRef.current = null; // consume the snapshot
-        const byId = new Map(customTypesRef.current.map((mt) => [mt.id, mt]));
-        const gaps: Record<MealGapKey, MealType[]> = {
-          b_l: [],
-          l_d: [],
-          d_s: [],
-        };
-        for (const k of Object.keys(order) as MealGapKey[]) {
-          gaps[k] = (order[k] ?? [])
-            .map((id) => byId.get(id))
-            .filter((mt): mt is MealType => mt != null);
-        }
-        await doPersist(gaps, generation);
+        await doPersist(ids, generation, server);
       }
     } finally {
       workerRunningRef.current = false;
@@ -814,88 +655,79 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
     }
   }, [doPersist]);
 
-  const enqueuePersist = useCallback(() => {
-    if (workerRunningRef.current) return; // worker already drains latest order
-    void persistWorker();
-  }, [persistWorker]);
-
-  const moveCustomType = useCallback(
-    (fromIndex: number, toIndex: number) => {
-      if (fromIndex === toIndex) return;
-      if (fromIndex < 0 || fromIndex >= unifiedRows.length) return;
-      if (toIndex < 0 || toIndex >= unifiedRows.length) return;
-      const source = unifiedRows[fromIndex];
-      if (source.isSystem) return; // anchors never move
-      // Custom rows may only sit BETWEEN the anchors: never before the first
-      // anchor (Breakfast, index 0) nor after the last anchor (Snacks). The
-      // destination index refers to the list AFTER the source is removed, so
-      // inserting before the last anchor means toIndex === lastSystemIndex - 1.
-      const lastSystemIndex = unifiedRows.reduce(
-        (acc, row, idx) => (row.isSystem ? idx : acc),
-        -1
-      );
-      const clampedTo = Math.min(
-        Math.max(toIndex, 1),
-        Math.max(lastSystemIndex - 1, 1)
-      );
-      const currentUnified = unifiedRows.map((r) => ({ ...r }));
-      const [moved] = currentUnified.splice(fromIndex, 1);
-      currentUnified.splice(clampedTo, 0, moved);
-      if (
-        !currentUnified[0]?.isSystem ||
-        !currentUnified[currentUnified.length - 1]?.isSystem
-      ) {
-        // Defensive anchor-bound guard: also release a frozen preview.
-        resetReorderDragPreview(activeDragIndex, panY, committingTranslate);
-        return; // defensive: anchors must bound the list
-      }
-      const nextGaps = deriveGapsFromUnified(currentUnified);
-      // Capacity check: every gap may hold at most 9 custom types.
-      for (const key of Object.keys(nextGaps) as MealGapKey[]) {
-        if (nextGaps[key].length > MAX_CUSTOM_PER_GAP) {
-          const movingInto = GAP_USER_LABEL[key];
-          Toast.show({
-            type: 'error',
-            text1: t('mealTypeSettings.capacity', {
-              defaultValue: 'No more meal types can be placed {{gap}}.',
-              gap: movingInto,
-            }),
-          });
-          // Rejected drop: the gesture already froze the preview in onEnd;
-          // release it immediately so the dropped row and sibling shifts
-          // spring back to their pre-drag positions (CodeRabbit P1 — the
-          // post-render reset is only armed for ACCEPTED moves).
-          resetReorderDragPreview(activeDragIndex, panY, committingTranslate);
-          return;
-        }
-      }
-      const override: Record<MealGapKey, string[]> = {
-        b_l: nextGaps.b_l.map((mt) => mt.id),
-        l_d: nextGaps.l_d.map((mt) => mt.id),
-        d_s: nextGaps.d_s.map((mt) => mt.id),
-      };
+  /** Shows an order at once and queues it to be saved. */
+  const applyOrder = useCallback(
+    (ids: string[]) => {
       const generation = ++orderGenerationRef.current;
-      latestOrderRef.current = { generation, order: override };
-      setGapOverride(override);
-      // Commit handoff: do NOT reset the drag shared values here — the new
-      // unifiedRows have not rendered yet (setGapOverride only schedules a
-      // render). A post-render effect consumes pendingDragResetRef after the
-      // new order is on screen, making the reset a visual no-op.
-      pendingDragResetRef.current = true;
-      enqueuePersist();
+      latestOrderRef.current = {
+        generation,
+        ids,
+        // Taken now: the order belongs to the account on screen.
+        server: serverOnScreen(queryClient),
+      };
+      setOrderOverride(ids);
+      if (!workerRunningRef.current) {
+        void persistWorker();
+      }
     },
-    [unifiedRows, enqueuePersist, activeDragIndex, panY, committingTranslate, t]
+    [persistWorker, queryClient]
   );
 
-  // Post-render commit handoff: after the new unifiedRows render (gapOverride
-  // applied), release the floating transform — the row's array position has
-  // changed, so resetting translate is a visual no-op. This prevents a
-  // one-frame snap-back between drop and React re-render.
+  const moveMealType = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex) return;
+      if (
+        fromIndex < 0 ||
+        fromIndex >= rows.length ||
+        toIndex < 0 ||
+        toIndex >= rows.length
+      ) {
+        resetReorderDragPreview(activeDragIndex, panY, committingTranslate);
+        return;
+      }
+      const before = rows.map((mt) => mt.id);
+      const next = [...before];
+      const [movedId] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, movedId);
+      const moved = rows[fromIndex];
+      // Commit handoff: do NOT reset the drag shared values here, the new
+      // rows have not rendered yet. A post-render effect consumes
+      // pendingDragResetRef after the new order is on screen.
+      pendingDragResetRef.current = true;
+      applyOrder(next);
+      Toast.show({
+        type: 'info',
+        text1: t('mealTypeSettings.moved', {
+          defaultValue: 'Moved {{name}}',
+          name:
+            moved.user_id === null
+              ? getMealTypeDisplayLabel(moved, t)
+              : moved.name,
+        }),
+        visibilityTime: 5000,
+        props: {
+          action: {
+            label: t('common.undo', { defaultValue: 'Undo' }),
+            onPress: () => {
+              Toast.hide();
+              applyOrder(before);
+            },
+          },
+        },
+      });
+    },
+    [rows, applyOrder, activeDragIndex, panY, committingTranslate, t]
+  );
+
+  // Post-render commit handoff: after the new rows render, release the
+  // floating transform. The row's array position has changed, so resetting
+  // translate is a visual no-op. This prevents a one-frame snap-back between
+  // drop and React re-render.
   useEffect(() => {
     if (!pendingDragResetRef.current) return;
     pendingDragResetRef.current = false;
     resetReorderDragPreview(activeDragIndex, panY, committingTranslate);
-  }, [unifiedRows, committingTranslate, activeDragIndex, panY]);
+  }, [rows, committingTranslate, activeDragIndex, panY]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -924,8 +756,9 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
   });
 
   /**
-   * Create: ONE logical operation. The initial POST supports name + sort_order
-   * + default_time (backend hardcodes is_visible = TRUE and show_in_quick_log
+   * Create: ONE logical operation. The initial POST sends name + default_time
+   * and no position, so the server puts the new meal last; it can then be
+   * dragged anywhere (backend hardcodes is_visible = TRUE and show_in_quick_log
    * defaults true); the requested per-user settings (visibility, quick log)
    * are applied with follow-up updates and the cache is reconciled once.
    */
@@ -936,24 +769,9 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
       showInQuickLog: boolean;
     }) => {
       setIsCreating(true);
-      const current = gapOverride ?? serverGaps;
-      const targetGap = DEFAULT_CREATE_GAP;
-      if (current[targetGap].length >= MAX_CUSTOM_PER_GAP) {
-        setIsCreating(false);
-        Toast.show({
-          type: 'error',
-          text1: t('mealTypeSettings.capacity', {
-            defaultValue: 'No more meal types can be placed {{gap}}.',
-            gap: GAP_USER_LABEL[targetGap],
-          }),
-        });
-        return;
-      }
-      const nextSort = GAP_SLOT_RANGE[targetGap][0] + current[targetGap].length;
       try {
         const created = await createMealType({
           name: values.name,
-          sort_order: nextSort,
           default_time: values.defaultTime || null,
         });
         const followUps: { id: string; data: Partial<Omit<MealType, 'id'>> }[] =
@@ -1012,7 +830,7 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
         setIsCreating(false);
       }
     },
-    [gapOverride, serverGaps, invalidate, t]
+    [invalidate, t]
   );
 
   /** Edit: name/default_time/quick log/visibility only — sort_order untouched. */
@@ -1136,47 +954,29 @@ const MealTypeSettingsScreen: React.FC<MealTypeSettingsScreenProps> = () => {
             />
           }
         >
-          {unifiedRows.length > 0 ? (
+          {rows.length > 0 ? (
             <View className="bg-surface rounded-xl mx-4 overflow-hidden shadow-sm">
-              {unifiedRows.map((row, index) =>
-                row.isSystem ? (
-                  <SystemMealTypeRow
-                    key={row.mt.id}
-                    mt={row.mt}
-                    index={index}
-                    onEdit={openEdit}
-                    onTime={openTimePicker}
-                    onToggleVisibility={toggleVisibility}
-                    accentColor={accentColor}
-                    textSecondary={textSecondary}
-                    activeDragIndex={activeDragIndex}
-                    panY={panY}
-                    committingTranslate={committingTranslate}
-                    targetIndex={targetIndex}
-                    strides={strides}
-                    t={t}
-                  />
-                ) : (
-                  <CustomMealTypeRow
-                    key={row.mt.id}
-                    mt={row.mt}
-                    index={index}
-                    totalRows={unifiedRows.length}
-                    onEdit={openEdit}
-                    onTime={openTimePicker}
-                    onMove={moveCustomType}
-                    onToggleVisibility={toggleVisibility}
-                    textMuted={textMuted}
-                    textSecondary={textSecondary}
-                    activeDragIndex={activeDragIndex}
-                    panY={panY}
-                    committingTranslate={committingTranslate}
-                    targetIndex={targetIndex}
-                    strides={strides}
-                    t={t}
-                  />
-                )
-              )}
+              {rows.map((mt, index) => (
+                <MealTypeRow
+                  key={mt.id}
+                  mt={mt}
+                  index={index}
+                  totalRows={rows.length}
+                  onEdit={openEdit}
+                  onTime={openTimePicker}
+                  onMove={moveMealType}
+                  onToggleVisibility={toggleVisibility}
+                  accentColor={accentColor}
+                  textMuted={textMuted}
+                  textSecondary={textSecondary}
+                  activeDragIndex={activeDragIndex}
+                  panY={panY}
+                  committingTranslate={committingTranslate}
+                  targetIndex={targetIndex}
+                  strides={strides}
+                  t={t}
+                />
+              ))}
             </View>
           ) : (
             <View className="items-center justify-center py-16 px-8">

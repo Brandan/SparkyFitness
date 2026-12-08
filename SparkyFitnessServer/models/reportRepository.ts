@@ -187,7 +187,7 @@ async function getTabularFoodData(
           fe.id,
           TO_CHAR(fe.entry_date, 'YYYY-MM-DD') AS entry_date,
           mt.name AS meal_type,
-          mt.sort_order AS sort_order,
+          public.meal_type_position(mt.id, fe.user_id) AS sort_order,
           fe.quantity,
           fe.unit,
           fe.food_id,
@@ -272,7 +272,7 @@ async function getTabularFoodData(
       SELECT
         TO_CHAR(fem.entry_date, 'YYYY-MM-DD') AS entry_date,
         mt.name AS meal_type, 
-        mt.sort_order,
+        public.meal_type_position(mt.id, fem.user_id) AS sort_order,
         fem.quantity AS quantity, -- Use meal quantity
         'meal' AS unit, -- Indicate it's a meal
         NULL AS food_id,
@@ -363,8 +363,8 @@ async function getTabularFoodData(
       GROUP BY 
         fem.id, 
         fem.entry_date, 
+        mt.id,
         mt.name,
-        mt.sort_order,
         fem.name, 
         fem.description, 
         fem.user_id, 
@@ -893,8 +893,8 @@ async function getMealNutritionTotals(userId: string, date: string) {
        FROM food_entries fe
        LEFT JOIN meal_types mt ON mt.id = fe.meal_type_id
        WHERE fe.user_id = $1 AND fe.entry_date = $2
-       GROUP BY mt.id, mt.name, mt.sort_order
-       ORDER BY mt.sort_order NULLS LAST, mt.name NULLS LAST, mt.id`,
+       GROUP BY mt.id, mt.name
+       ORDER BY public.meal_type_position(mt.id, $1) NULLS LAST, mt.name NULLS LAST, mt.id`,
       [userId, date]
     );
     return result.rows;

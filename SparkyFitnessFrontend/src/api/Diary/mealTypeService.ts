@@ -18,12 +18,27 @@ export const getMealTypes = async (): Promise<MealTypeDefinition[]> => {
 
 export const createMealType = async (data: {
   name: string;
-  sort_order: number;
+  /** Left out, the server puts the new meal after every other one. */
+  sort_order?: number;
   default_time?: string | null;
 }): Promise<MealTypeDefinition> => {
   const response = await apiCall('/meal-types', {
     method: 'POST',
     body: data,
+  });
+  return response;
+};
+
+/**
+ * Puts the person's meals in this order, top to bottom, default meals
+ * included. Answers every meal type in the new order.
+ */
+export const setMealTypeOrder = async (
+  ids: string[]
+): Promise<MealTypeDefinition[]> => {
+  const response = await apiCall('/meal-types/order', {
+    method: 'PUT',
+    body: { ids },
   });
   return response;
 };

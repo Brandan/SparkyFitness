@@ -12,6 +12,7 @@ export const userMealVisibilitiesSchema = z.object({
   created_at: z.date().nullable(),
   show_in_quick_log: z.boolean().nullable(),
   default_time: z.string().nullable(),
+  sort_order: z.number().nullable(),
 });
 
 export const userMealVisibilitiesInitializerSchema = z.object({
@@ -21,6 +22,7 @@ export const userMealVisibilitiesInitializerSchema = z.object({
   created_at: z.date().optional().nullable(),
   show_in_quick_log: z.boolean().optional().nullable(),
   default_time: z.string().optional().nullable(),
+  sort_order: z.number().optional().nullable(),
 });
 
 export const userMealVisibilitiesMutatorSchema = z.object({
@@ -30,6 +32,7 @@ export const userMealVisibilitiesMutatorSchema = z.object({
   created_at: z.date().optional().nullable(),
   show_in_quick_log: z.boolean().optional().nullable(),
   default_time: z.string().optional().nullable(),
+  sort_order: z.number().optional().nullable(),
 });
 
 export type UserMealVisibilities = z.infer<typeof userMealVisibilitiesSchema>;

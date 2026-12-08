@@ -4399,7 +4399,7 @@
     "deleted": "Meal type deleted",
     "failedDelete": "Failed to delete",
     "failedReorder": "Failed to reorder meal types",
-    "capacity": "No more meal types can be placed {{gap}}.",
+    "moved": "Moved {{name}}",
     "add": "Add meal type",
     "createdPartial": "Created, but some settings failed to save.",
     "created": "Meal type created",

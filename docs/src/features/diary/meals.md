@@ -25,6 +25,15 @@ You can customize the target start time for any meal category on both Web and Mo
 - **Web**: Go to **Settings → Meal Categories** and edit the **Default Time** (`HH:MM`) for any category.
 - **Mobile**: Go to **Settings → Food Settings → Suggested Meal Times** and adjust the target times (`HH:MM`).
 
+### Changing the Order of Meal Categories
+
+You can put your meal categories in any order, the defaults included. For example, you can move Snacks below Dinner. The order is yours alone. Moving a default category doesn't change it for anyone else on the server. The Diary, reports, meal plans and planned meals all list meals in this order.
+
+- **Web**: Go to **Settings → Meal Categories** and drag a category by its grip. With the keyboard, focus the grip, press Space, move it with the arrow keys and press Space again. **Undo** appears after each move.
+- **Mobile**: Go to **Settings → Food Settings → Meal Types** and drag a row by its handle. With a screen reader, use the row's Move up and Move down actions. **Undo** appears after each move.
+
+A new category goes at the end of the list.
+
 ### Deleting a Custom Meal Category
 
 Custom meal categories can be deleted from **Settings → Meal Categories** on Web. System defaults (Breakfast, Lunch, Dinner, Snacks) cannot be deleted, only hidden.

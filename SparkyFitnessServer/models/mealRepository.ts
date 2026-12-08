@@ -501,7 +501,7 @@ async function getMealPlanEntries(
        LEFT JOIN foods f ON mp.food_id = f.id
        LEFT JOIN food_variants fv ON mp.variant_id = fv.id
        WHERE mp.plan_date BETWEEN $1 AND $2
-       ORDER BY mp.plan_date, mt.sort_order ASC`,
+       ORDER BY mp.plan_date, public.meal_type_position(mt.id, mp.user_id) ASC NULLS LAST`,
       [startDate, endDate]
     );
     return result.rows;
