@@ -288,6 +288,7 @@ export default ({ config }: ConfigContext): Partial<ExpoConfig> => {
     },
     plugins: [
       // Must be first — see the comment on `devPlugins` above for why.
+      './plugins/withoutDataProtectionEntitlement',
       ...(isDev ? devPlugins : []),
       ...(config.plugins ?? []),
       'expo-image',
