@@ -13,6 +13,7 @@ import { useCSSVariable } from 'uniwind';
 
 import Icon from './Icon';
 import NutrientPill from './NutrientPill';
+import SignedGap from './SignedGap';
 import { useAppPreferencesStore } from '../stores/appPreferencesStore';
 import { getNetCarbsValue } from '../utils/nutrientUtils';
 import { NUTRIENT_META, getNutrientLabel } from '../constants/nutrients';
@@ -20,14 +21,17 @@ import type { DailySummary } from '../types/dailySummary';
 import type { PlannedNutrition } from '@workspace/shared';
 import type { UserCustomNutrient } from '../hooks/useCustomNutrients';
 import { useEnergyUnit } from '../hooks/useEnergyUnit';
-import { energyUnitLabel, formatEnergyNumber } from '../utils/energyUnit';
+import {
+  energyUnitLabel,
+  formatEnergyNumber,
+  roundedEnergy,
+} from '../utils/energyUnit';
 
 const CORE_MACROS = ['protein', 'carbs', 'fat', 'dietary_fiber'] as const;
 
 interface CalorieBarProps {
   eaten: number;
   goal: number;
-  remaining: number;
   progressPercent: number;
   /** Calories the day's planned meals would add. */
   planned: number;
@@ -36,7 +40,6 @@ interface CalorieBarProps {
 const CalorieBar: React.FC<CalorieBarProps> = ({
   eaten,
   goal,
-  remaining,
   progressPercent,
   planned,
 }) => {
@@ -106,7 +109,7 @@ const CalorieBar: React.FC<CalorieBarProps> = ({
 
   return (
     <View>
-      <View className="flex-row justify-between items-baseline mb-3">
+      <View className={roundedPlanned > 0 ? 'mb-0.5' : 'mb-3'}>
         <Text className="text-lg font-bold text-text-primary">
           {formatEnergyNumber(eaten, energyUnit)}
           {hasGoal && (
@@ -122,16 +125,37 @@ const CalorieBar: React.FC<CalorieBarProps> = ({
             {' '}
             {energyUnitLabel(energyUnit, t)}
           </Text>
+          {hasGoal && (
+            <>
+              {'  '}
+              <SignedGap
+                className="text-base"
+                delta={
+                  roundedEnergy(eaten, energyUnit) -
+                  roundedEnergy(goal, energyUnit)
+                }
+              />
+            </>
+          )}
         </Text>
-        {hasGoal && (
-          <Text className="text-sm font-bold text-text-primary">
-            {formatEnergyNumber(Math.abs(remaining), energyUnit)}
-            <Text className="text-sm font-normal text-text-muted">
-              {' '}
-              {remaining >= 0
-                ? t('diarySummary.remaining', { defaultValue: 'remaining' })
-                : t('diarySummary.over', { defaultValue: 'over' })}
-            </Text>
+        {roundedPlanned > 0 && (
+          <Text className="text-sm text-text-muted mt-0.5">
+            {t('diarySummary.plannedTotal', {
+              defaultValue: '{{total}} planned',
+              total: formatEnergyNumber(eaten + roundedPlanned, energyUnit),
+            })}
+            {hasGoal && (
+              <>
+                {' '}
+                <SignedGap
+                  inParens
+                  delta={
+                    roundedEnergy(eaten + roundedPlanned, energyUnit) -
+                    roundedEnergy(goal, energyUnit)
+                  }
+                />
+              </>
+            )}
           </Text>
         )}
       </View>
@@ -190,19 +214,6 @@ const CalorieBar: React.FC<CalorieBarProps> = ({
             </View>
           )}
         </View>
-      )}
-      {roundedPlanned > 0 && (
-        <Text className="text-sm text-text-muted mt-2">
-          {t('diarySummary.plannedCalories', {
-            defaultValue: '+{{planned}} {{unit}} planned ({{total}} total)',
-            planned: formatEnergyNumber(roundedPlanned, energyUnit),
-            total: formatEnergyNumber(
-              Math.round(eaten) + roundedPlanned,
-              energyUnit
-            ),
-            unit: energyUnitLabel(energyUnit, t),
-          })}
-        </Text>
       )}
     </View>
   );
@@ -363,7 +374,6 @@ const DiaryCalorieMacroSummary: React.FC<DiaryCalorieMacroSummaryProps> = ({
         <CalorieBar
           eaten={eaten}
           goal={goal > 0 ? eaten + remaining : 0}
-          remaining={remaining}
           progressPercent={progress / 100}
           planned={plannedOf('calories')}
         />

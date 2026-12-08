@@ -111,8 +111,7 @@ import AllergenBadges from '@/components/AllergenBadges';
 import { diaryEntryImages, usableFoodImages } from '@/utils/foodImages';
 import { useImageLightbox } from '@/hooks/Foods/useImageLightbox';
 import ImageLightbox from '@/components/ImageLightbox';
-import { PlannedProgressBar, VarianceBadge } from './PlannedVariance';
-import { getPlannedVariance } from './plannedVarianceMath';
+import { PlannedProgressBar, SignedAmount } from './PlannedVariance';
 
 // Desktop meal total row: the narrowest column, and the gap between columns
 // (gap-x-2).
@@ -521,11 +520,8 @@ const MealCard = ({
   const plannedDisplay = Math.round(
     convertEnergy(plannedNutrition.calories, 'kcal', energyUnit)
   );
-  const mealVariance = getPlannedVariance(
-    totals.calories,
-    plannedNutrition.calories,
-    meal.targetCalories ?? 0
-  );
+  const formatMealEnergy = (kcal: number) =>
+    Math.round(convertEnergy(kcal, 'kcal', energyUnit)).toLocaleString();
   const plannedMacrosKnown = plannedItems.some(
     (item) => item.nutrition != null
   );
@@ -587,30 +583,38 @@ const MealCard = ({
                         )}`}{' '}
                       {getEnergyUnitString(energyUnit)}
                     </span>
-                    {mealVariance && (
+                    {!!meal.targetCalories && (
                       <>
-                        {' · '}
-                        <VarianceBadge
-                          variance={mealVariance}
-                          format={(n) =>
-                            Math.round(
-                              convertEnergy(n, 'kcal', energyUnit)
-                            ).toLocaleString()
-                          }
-                          unit={` ${getEnergyUnitString(energyUnit)}`}
-                          showWord
-                          warnOver
-                          title={t(
-                            'diary.variance.mealTitle',
-                            "Eaten plus planned vs this meal's target"
-                          )}
-                          className="text-xs sm:text-sm"
+                        {' '}
+                        <SignedAmount
+                          delta={totals.calories - meal.targetCalories}
+                          format={formatMealEnergy}
                         />
                       </>
                     )}
                     {plannedDisplay > 0 && (
-                      <span>
-                        {` · +${plannedDisplay} ${t('diary.planned', 'planned')}`}
+                      <span className="block">
+                        {`${Math.round(
+                          convertEnergy(
+                            totals.calories + plannedNutrition.calories,
+                            'kcal',
+                            energyUnit
+                          )
+                        ).toLocaleString()} ${t('diary.planned', 'planned')}`}
+                        {!!meal.targetCalories && (
+                          <>
+                            {' ('}
+                            <SignedAmount
+                              delta={
+                                totals.calories +
+                                plannedNutrition.calories -
+                                meal.targetCalories
+                              }
+                              format={formatMealEnergy}
+                            />
+                            {')'}
+                          </>
+                        )}
                         {plannedMacrosKnown && (
                           <>
                             {' · '}

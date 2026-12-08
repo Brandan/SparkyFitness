@@ -138,8 +138,8 @@ describe('DiaryCalorieMacroSummary', () => {
     });
     expect(getByText('Summary')).toBeTruthy();
     expect(getByText(/500 \/ 2,000 kcal/)).toBeTruthy();
-    expect(getByText(/1,500/)).toBeTruthy();
-    expect(getByText(/remaining/)).toBeTruthy();
+    // The gap to the goal sits on the same line as the total: 500 of 2,000 is -1,500.
+    expect(getByText('\u22121,500')).toBeTruthy();
     expect(queryByText('Protein')).toBeNull();
   });
 
@@ -155,7 +155,7 @@ describe('DiaryCalorieMacroSummary', () => {
     expect(getByText('Fiber')).toBeTruthy();
   });
 
-  it('shows "over" instead of "remaining" when remaining is negative', () => {
+  it('shows a plus sign when eaten is past the goal', () => {
     useAppPreferencesStore.setState({
       diarySummaryVisible: true,
       diarySummaryExpanded: false,
@@ -170,7 +170,7 @@ describe('DiaryCalorieMacroSummary', () => {
         },
       }),
     });
-    expect(getByText(/over/)).toBeTruthy();
+    expect(getByText('+500')).toBeTruthy();
   });
 
   it('uses calorieBalance.remaining rather than deriving goal - eaten, so exercise/BMR-aware calorie modes stay correct', () => {
@@ -350,7 +350,8 @@ describe('DiaryCalorieMacroSummary', () => {
         }),
         planned: scalePlannedNutrition({ calories: 600.4 }, 1),
       });
-      expect(getByText('+600 kcal planned (1,800 total)')).toBeTruthy();
+      // 1,200 eaten + 600 planned is 1,800 of 2,000.
+      expect(getByText('1,800 planned (\u2212200)')).toBeTruthy();
     });
 
     it('shows planned macros on their pills', () => {
@@ -364,9 +365,10 @@ describe('DiaryCalorieMacroSummary', () => {
           1
         ),
       });
-      expect(getByText('+25g planned')).toBeTruthy();
-      expect(getByText('+30g planned')).toBeTruthy();
-      expect(getByText('+5g planned')).toBeTruthy();
+      // Each pill shows eaten plus planned and how far that lands from its goal.
+      expect(getByText('25 planned (\u221275)')).toBeTruthy();
+      expect(getByText('80 planned (\u2212170)')).toBeTruthy();
+      expect(getByText('20 planned (\u221210)')).toBeTruthy();
       // Fat has nothing planned, so it gets no line.
       expect(getAllByText(/planned/)).toHaveLength(4);
     });
@@ -380,7 +382,8 @@ describe('DiaryCalorieMacroSummary', () => {
         showNetCarbs: true,
         planned: scalePlannedNutrition({ carbs: 30, dietary_fiber: 5 }, 1),
       });
-      expect(getByText('+25g planned')).toBeTruthy();
+      // Net carbs: 35 eaten + 25 planned = 60 of 250.
+      expect(getByText('60 planned (\u2212190)')).toBeTruthy();
     });
 
     it('shows no planned line when nothing is planned', () => {

@@ -288,7 +288,33 @@ describe('FoodSummary', () => {
       const rows = view.getAllByTestId('planned-rows');
       expect(rows.map((r) => r.props.children)).toEqual(['Cream', 'Salad']);
       // One per meal: Breakfast has Cream, Lunch has Salad.
-      expect(view.getAllByText('+100 planned')).toHaveLength(2);
+      expect(view.getAllByText('100 planned')).toHaveLength(2);
+    });
+
+    it("shows a meal's gap to its target and the total with the plan", () => {
+      const goals = { breakfast_percentage: 25 } as DailyGoals;
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('e1', 'sys-b', 'breakfast', {
+              calories: 300,
+              quantity: 1,
+              serving_size: 1,
+            }),
+          ]}
+          mealTypes={mealTypes}
+          goals={goals}
+          calorieGoal={2000}
+          planned={{
+            items: [planned('Cream', 'sys-b', 350)],
+            date: '2026-10-24',
+          }}
+        />
+      );
+
+      // 300 eaten of a 500 target is -200; with 350 planned it totals 650 (+150).
+      expect(view.getByText('\u2212200')).toBeTruthy();
+      expect(view.getByText('650 planned (+150)')).toBeTruthy();
     });
 
     it('gives a meal with only planned items its own card', () => {
