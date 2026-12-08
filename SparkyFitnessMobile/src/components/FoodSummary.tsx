@@ -8,6 +8,7 @@ import type { FoodEntry } from '../types/foodEntries';
 import type { DailyGoals } from '../types/goals';
 import type { MealType } from '../types/mealTypes';
 import Icon from './Icon';
+import SignedGap from './SignedGap';
 import { MEAL_CONFIG } from '../constants/meals';
 import SwipeableFoodRow, { type FoodRowSelection } from './SwipeableFoodRow';
 import {
@@ -234,29 +235,48 @@ const MealSection: React.FC<MealSectionProps> = ({
             })}
           </Text>
         )}
-        {showPlanned || showCalories ? (
+        {showCalories ? (
           <View className="flex-row flex-wrap items-center gap-2 mt-1">
-            {showPlanned && (
-              <Text className="text-xs text-text-muted font-semibold">
-                {t('foodSummary.plannedCalories', {
-                  defaultValue: '+{{calories}} planned',
-                  calories: roundedEnergy(plannedCalories, energyUnit),
-                })}
+            <View className="bg-accent-primary/5 rounded-full px-2.5 py-0.5">
+              <Text className="text-xs text-accent-primary font-semibold">
+                {roundedEnergy(totalCalories, energyUnit)}
+                {targetCalories > 0
+                  ? ` / ${roundedEnergy(targetCalories, energyUnit)}`
+                  : ''}{' '}
+                {energyUnitLabel(energyUnit, t)}
               </Text>
-            )}
-            {showCalories && (
-              <View className="bg-accent-primary/5 rounded-full px-2.5 py-0.5">
-                <Text className="text-xs text-accent-primary font-semibold">
-                  {roundedEnergy(totalCalories, energyUnit)}
-                  {targetCalories > 0
-                    ? ` / ${roundedEnergy(targetCalories, energyUnit)}`
-                    : ''}{' '}
-                  {energyUnitLabel(energyUnit, t)}
-                </Text>
-              </View>
+            </View>
+            {targetCalories > 0 && (
+              <SignedGap
+                className="text-xs"
+                delta={
+                  roundedEnergy(totalCalories, energyUnit) -
+                  roundedEnergy(targetCalories, energyUnit)
+                }
+              />
             )}
           </View>
         ) : null}
+        {showPlanned && (
+          <Text className="text-xs text-text-muted mt-1">
+            {t('foodSummary.plannedTotal', {
+              defaultValue: '{{total}} planned',
+              total: roundedEnergy(totalCalories + plannedCalories, energyUnit),
+            })}
+            {targetCalories > 0 && (
+              <>
+                {' '}
+                <SignedGap
+                  inParens
+                  delta={
+                    roundedEnergy(totalCalories + plannedCalories, energyUnit) -
+                    roundedEnergy(targetCalories, energyUnit)
+                  }
+                />
+              </>
+            )}
+          </Text>
+        )}
       </View>
       {canOpenDetail && !reordering && (
         <Icon name="chevron-forward" size={14} color={accentPrimary} />

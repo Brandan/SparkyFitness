@@ -3064,13 +3064,13 @@
     "tapToAddFood": "Tap to add food",
     "caloriesShort": "kcal",
     "nutritionBreakdown": "{{label}} nutrition breakdown",
-    "plannedCalories": "+{{calories}} planned",
     "reorder": "Reorder",
     "reorderDone": "Done",
     "reorderNamed": "Reorder {{label}}",
     "moveUp": "Move {{name}} up",
     "moveDown": "Move {{name}} down",
-    "reorderError": "Could not reorder. Nothing was changed."
+    "reorderError": "Could not reorder. Nothing was changed.",
+    "plannedTotal": "{{total}} planned"
   },
   "exerciseSummary": {
     "tapToAdd": "Tap to add exercise",
@@ -3678,8 +3678,8 @@
       "highDay": "High day +{{amount}} {{unit}}",
       "lowDay": "Low day −{{amount}} {{unit}}"
     },
-    "plannedCalories": "+{{planned}} {{unit}} planned ({{total}} total)",
-    "plannedAmount": "+{{value}} planned"
+    "plannedTotal": "{{total}} planned",
+    "gapInParens": "({{gap}})"
   },
   "dateRange": {
     "removeTitle": "Select a date range to remove",

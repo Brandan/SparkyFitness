@@ -4772,8 +4772,7 @@
     "variance": {
       "over": "over",
       "under": "under",
-      "title": "Eaten plus planned vs goal",
-      "mealTitle": "Eaten plus planned vs this meal's target"
+      "title": "Eaten plus planned vs goal"
     },
     "editTimeNamed": "Edit {{name}}",
     "mealTimes": {
