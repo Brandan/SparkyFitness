@@ -65,6 +65,7 @@ import StatusView from '../components/StatusView';
 import { ServerStatusView } from '../components/ServerGate';
 import OfflineBanner from '../components/OfflineBanner';
 import { useOfflineDiaryDay } from '../hooks/useOfflineDiaryDay';
+import { useCopyFoodEntries } from '../hooks/useCopyFoodEntries';
 import { useDiaryEntrySelection } from '../hooks/useDiaryEntrySelection';
 import { mergeWaitingFood, mergeWaitingWorkouts } from '../offline/diaryDay';
 import Button from '../components/ui/Button';
@@ -116,6 +117,7 @@ import { cardioSessionFromDiaryEntry } from '../utils/cardioSession';
 import {
   getHistoricalMealTypeLabel,
   getMealTypeDisplayLabel,
+  type MealGroup,
 } from '../utils/mealNutrition';
 import {
   liveExerciseConfigFromPreset,
@@ -228,6 +230,10 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
     enabled: isConnected || isOffline,
   });
   const moveSheetRef = useRef<CopyMealSheetRef>(null);
+  const copyMealSheetRef = useRef<CopyMealSheetRef>(null);
+  const { copyMeal, isPending: isCopyingMeal } = useCopyFoodEntries({
+    onSuccess: () => copyMealSheetRef.current?.dismiss(),
+  });
   const diarySelection = useDiaryEntrySelection({
     date: selectedDate,
     entries: summary?.foodEntries ?? [],
@@ -765,6 +771,27 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
       onPressMealType:
         offline || diarySelection.isSelecting ? undefined : openMealTypeDetail,
       getRowSelection: offline ? undefined : diarySelection.rowSelection,
+      mealActions: offline
+        ? undefined
+        : {
+            onCopyMeal: (group: MealGroup) =>
+              copyMealSheetRef.current?.present(
+                selectedDate,
+                group.mealTypeId,
+                group.name
+              ),
+            onCopyMealToFamily: hasFamilyDiaries
+              ? (group: MealGroup) =>
+                  navigation.navigate('FamilyMembers', {
+                    copySource: {
+                      sourceDate: selectedDate,
+                      mealTypeId: group.mealTypeId,
+                      mealTypeName: group.name,
+                    },
+                  })
+              : undefined,
+            onMoveMeal: (group: MealGroup) => openMove(group.entries),
+          },
     };
     if (!mealTypes.length || diarySelection.isSelecting)
       return <FoodSummary {...foodProps} />;
@@ -1042,11 +1069,18 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
 
   const renderedContent = renderContent();
   const moveSheet = (
-    <CopyMealSheet
-      ref={moveSheetRef}
-      move={diarySelection.move}
-      isPending={isPending}
-    />
+    <>
+      <CopyMealSheet
+        ref={moveSheetRef}
+        move={diarySelection.move}
+        isPending={isPending}
+      />
+      <CopyMealSheet
+        ref={copyMealSheetRef}
+        isPending={isCopyingMeal}
+        onCopy={(payload) => copyMeal(payload)}
+      />
+    </>
   );
 
   if (usesNativeTabs) {
