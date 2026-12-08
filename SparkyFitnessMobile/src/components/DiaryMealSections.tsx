@@ -87,7 +87,7 @@ export default function DiaryMealSections({
             accessibilityLabel={[copyLabel, names].filter(Boolean).join(', ')}
             disabled={isPending}
             onPress={() => copyMeal(id)}
-            className="ml-11 min-h-11 flex-row items-center gap-2 border-t border-border"
+            className="min-h-11 flex-row items-center gap-2 border-t border-border"
           >
             <Icon name="copy" size={16} color={accent} />
             <Text

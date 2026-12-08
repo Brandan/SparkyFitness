@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, type ViewInstance } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
 import type { PlannedMealItem } from '@workspace/shared';
@@ -8,6 +8,11 @@ import type { FoodEntry } from '../types/foodEntries';
 import type { DailyGoals } from '../types/goals';
 import type { MealType } from '../types/mealTypes';
 import Icon from './Icon';
+import AnchoredMenu, {
+  measureAnchoredMenuTrigger,
+  type AnchoredMenuItem,
+  type AnchorRect,
+} from './AnchoredMenu';
 import SignedGap from './SignedGap';
 import { MEAL_CONFIG } from '../constants/meals';
 import SwipeableFoodRow, { type FoodRowSelection } from './SwipeableFoodRow';
@@ -32,6 +37,13 @@ import { usePreferences } from '../hooks/usePreferences';
 import { formatTimeLabel } from '../utils/entryTimeDisplay';
 import { energyUnitLabel, roundedEnergy } from '../utils/energyUnit';
 
+/** Each action takes the meal it was chosen on; leave one out to hide it. */
+export interface MealMenuActions {
+  onCopyMeal?: (group: MealGroup) => void;
+  onCopyMealToFamily?: (group: MealGroup) => void;
+  onMoveMeal?: (group: MealGroup) => void;
+}
+
 interface FoodSummaryProps {
   onAddToMeal?: (id: string) => void;
   renderMealActions?: (group: MealGroup) => React.ReactNode;
@@ -50,6 +62,8 @@ interface FoodSummaryProps {
     mealTypeName: string,
     entries: FoodEntry[]
   ) => void;
+  /** Whole-meal actions offered in the menu on the meal's icon. */
+  mealActions?: MealMenuActions;
 }
 
 const MEAL_EMOJIS: Record<string, string> = {
@@ -76,8 +90,7 @@ interface MealSectionProps {
     mealTypeName: string,
     entries: FoodEntry[]
   ) => void;
-  isFirst?: boolean;
-  isLast?: boolean;
+  mealActions?: MealMenuActions;
 }
 
 const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
@@ -110,8 +123,7 @@ const MealSection: React.FC<MealSectionProps> = ({
   onCopyEntry,
   onPressMealType,
   getRowSelection,
-  isFirst = false,
-  isLast = false,
+  mealActions,
 }: MealSectionProps) => {
   const { t } = useTranslation();
   const accentPrimary = useCSSVariable('--color-accent-primary') as string;
@@ -208,18 +220,66 @@ const MealSection: React.FC<MealSectionProps> = ({
     );
   };
 
+  // Whole-meal actions. Reorder is this card's own; the rest come from the
+  // screen, and only for a real meal that has something logged (the synthetic
+  // "other" bucket and historical groups have no single meal type to act on).
+  const canActOnMeal =
+    !!group.mealTypeId &&
+    group.entries.length > 0 &&
+    group.name.toLowerCase() !== 'other';
+  const menuItems: AnchoredMenuItem[] = [];
+  if (canReorder && !reordering) {
+    menuItems.push({
+      key: 'reorder',
+      label: t('foodSummary.reorder', { defaultValue: 'Reorder' }),
+      icon: 'swap-vertical',
+      onPress: () => setReordering(true),
+    });
+  }
+  if (canActOnMeal && mealActions?.onCopyMeal) {
+    const onCopyMeal = mealActions.onCopyMeal;
+    menuItems.push({
+      key: 'copy',
+      label: t('foodSummary.copyToAnotherDay', {
+        defaultValue: 'Copy to another day…',
+      }),
+      icon: 'calendar',
+      onPress: () => onCopyMeal(group),
+    });
+  }
+  if (canActOnMeal && mealActions?.onCopyMealToFamily) {
+    const onCopyMealToFamily = mealActions.onCopyMealToFamily;
+    menuItems.push({
+      key: 'copy-family',
+      label: t('familyDiary.copyToFamily', { defaultValue: 'Copy to family' }),
+      icon: 'people',
+      onPress: () => onCopyMealToFamily(group),
+    });
+  }
+  if (canActOnMeal && mealActions?.onMoveMeal) {
+    const onMoveMeal = mealActions.onMoveMeal;
+    menuItems.push({
+      key: 'move',
+      label: t('diarySelection.moveMeal', { defaultValue: 'Move meal' }),
+      icon: 'swap-horizontal',
+      onPress: () => onMoveMeal(group),
+    });
+  }
+  const [menuAnchor, setMenuAnchor] = useState<AnchorRect | null>(null);
+  const menuTriggerRef = useRef<ViewInstance>(null);
+
+  const mealIcon = (
+    <View className="w-9 h-9 rounded-full bg-accent-primary/10 items-center justify-center">
+      {emoji ? (
+        <Text className="text-xl leading-none">{emoji}</Text>
+      ) : (
+        <Icon name={icon} size={18} color={accentPrimary} />
+      )}
+    </View>
+  );
+
   const headerContent = (
     <>
-      {/* The meal icon sits on the timeline rail that runs past its entries. */}
-      <View className="w-9 h-9 rounded-full bg-surface items-center justify-center">
-        <View className="w-full h-full rounded-full bg-accent-primary/10 items-center justify-center">
-          {emoji ? (
-            <Text className="text-xl leading-none">{emoji}</Text>
-          ) : (
-            <Icon name={icon} size={18} color={accentPrimary} />
-          )}
-        </View>
-      </View>
       <View className="flex-1">
         <Text
           className="text-base font-bold text-text-secondary"
@@ -284,41 +344,61 @@ const MealSection: React.FC<MealSectionProps> = ({
     </>
   );
 
-  const reorderButton = canReorder ? (
+  const doneButton = reordering ? (
     <Pressable
-      onPress={() => setReordering((value) => !value)}
+      onPress={() => setReordering(false)}
       accessibilityRole="button"
-      accessibilityLabel={
-        reordering
-          ? t('foodSummary.reorderDone', { defaultValue: 'Done' })
-          : t('foodSummary.reorderNamed', {
-              defaultValue: 'Reorder {{label}}',
-              label,
-            })
-      }
+      accessibilityLabel={t('foodSummary.reorderDone', {
+        defaultValue: 'Done',
+      })}
       className="min-h-11 justify-center px-2"
     >
       <Text className="text-sm font-semibold text-accent-primary">
-        {reordering
-          ? t('foodSummary.reorderDone', { defaultValue: 'Done' })
-          : t('foodSummary.reorder', { defaultValue: 'Reorder' })}
+        {t('foodSummary.reorderDone', { defaultValue: 'Done' })}
       </Text>
     </Pressable>
   ) : null;
 
   return (
     <View className="bg-surface rounded-xl px-4 py-2 shadow-sm relative">
-      {/* Timeline vertical rail: runs through the header and entries, bridging across the gap to the next meal card */}
-      <View
-        className="absolute bg-border"
-        style={{
-          left: 33.5,
-          width: 1,
-          top: isFirst ? 34 : -8,
-          bottom: isLast ? 28 : -8,
-        }}
-      />
       <View className="flex-row items-center gap-2">
+        {menuItems.length > 0 ? (
+          <>
+            <View ref={menuTriggerRef} collapsable={false}>
+              <Pressable
+                onPress={() =>
+                  measureAnchoredMenuTrigger(
+                    menuTriggerRef.current,
+                    setMenuAnchor
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t('foodSummary.mealMenu', {
+                  defaultValue: 'More for {{label}}',
+                  label,
+                })}
+                hitSlop={4}
+                className="w-11 h-11 items-center justify-center"
+              >
+                {mealIcon}
+                <View className="absolute bottom-1 right-0.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-border bg-surface">
+                  <Icon name="chevron-down" size={8} color={accentPrimary} />
+                </View>
+              </Pressable>
+            </View>
+            <AnchoredMenu
+              visible={menuAnchor != null}
+              anchor={menuAnchor}
+              onClose={() => setMenuAnchor(null)}
+              minWidth={220}
+              items={menuItems}
+            />
+          </>
+        ) : (
+          <View className="w-11 h-11 items-center justify-center">
+            {mealIcon}
+          </View>
+        )}
         {canOpenDetail && !reordering ? (
           <Pressable
             onPress={() =>
@@ -338,7 +418,7 @@ const MealSection: React.FC<MealSectionProps> = ({
             {headerContent}
           </View>
         )}
-        {reorderButton ? <View className="ml-1">{reorderButton}</View> : null}
+        {doneButton}
         {onAdd && !reordering && (
           <Pressable
             accessibilityRole="button"
@@ -404,26 +484,24 @@ const MealSection: React.FC<MealSectionProps> = ({
                 </Pressable>
               </View>
             ))
-          : displayRows.map((row) => (
-              <View key={row.key} className="flex-row items-center">
-                <View className="w-9 items-center">
-                  <View className="w-2.5 h-2.5 rounded-full border-2 border-accent-primary bg-surface" />
-                </View>
-                <View className="flex-1 ml-2">
-                  {row.type === 'logged' ? (
-                    <SwipeableFoodRow
-                      entry={row.entry}
-                      nutrition={calculateEntryNutrition(row.entry)}
-                      onAdjustServing={onAdjustServing}
-                      onCopy={onCopyEntry}
-                      selection={getRowSelection?.(row.entry)}
-                    />
-                  ) : (
-                    <PlannedMealRow item={row.item} date={plannedDate ?? ''} />
-                  )}
-                </View>
-              </View>
-            ))}
+          : displayRows.map((row) =>
+              row.type === 'logged' ? (
+                <SwipeableFoodRow
+                  key={row.key}
+                  entry={row.entry}
+                  nutrition={calculateEntryNutrition(row.entry)}
+                  onAdjustServing={onAdjustServing}
+                  onCopy={onCopyEntry}
+                  selection={getRowSelection?.(row.entry)}
+                />
+              ) : (
+                <PlannedMealRow
+                  key={row.key}
+                  item={row.item}
+                  date={plannedDate ?? ''}
+                />
+              )
+            )}
         {plannedDate && !reordering ? (
           <PlannedAddAllButton items={plannedItems} date={plannedDate} />
         ) : null}
@@ -446,6 +524,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
   onCopyEntry,
   onPressMealType,
   getRowSelection,
+  mealActions,
 }) => {
   const plannedItems = planned?.items ?? [];
 
@@ -467,7 +546,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
 
   return (
     <View className="gap-2 mb-2">
-      {groups.map((group, index) => (
+      {groups.map((group) => (
         <MealSection
           key={
             group.mealTypeId
@@ -493,8 +572,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
           onCopyEntry={onCopyEntry}
           onPressMealType={onPressMealType}
           getRowSelection={getRowSelection}
-          isFirst={index === 0}
-          isLast={index === groups.length - 1}
+          mealActions={mealActions}
         />
       ))}
     </View>

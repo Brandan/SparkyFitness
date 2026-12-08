@@ -3067,6 +3067,8 @@
     "reorder": "Reorder",
     "reorderDone": "Done",
     "reorderNamed": "Reorder {{label}}",
+    "mealMenu": "More for {{label}}",
+    "copyToAnotherDay": "Copy to another day…",
     "moveUp": "Move {{name}} up",
     "moveDown": "Move {{name}} down",
     "reorderError": "Could not reorder. Nothing was changed.",
