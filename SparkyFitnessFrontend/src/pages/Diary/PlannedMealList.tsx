@@ -1,15 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarClock } from 'lucide-react';
 import {
-  clockInZone,
   sumPlannedNutrition,
   type PlannedMealItem,
+  type PlannedRowState,
 } from '@workspace/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ToastAction } from '@/components/ui/toast';
-import { toast } from '@/hooks/use-toast';
 import { usableFoodImages } from '@/utils/foodImages';
 import { cn } from '@/lib/utils';
 import { usePreferences } from '@/contexts/PreferencesContext';
@@ -23,16 +21,14 @@ import {
   MOBILE_NUTRIENT_LABEL_OVERRIDES,
 } from './mobileEntryNutrients';
 import { formatTimeOfDayString } from '@/utils/timeFormatters';
-import {
-  useAddPlannedMealMutation,
-  useRestorePlannedMealMutation,
-  useSkipPlannedMealMutation,
-} from '@/hooks/Foods/usePlannedMeals';
+import type { PlannedActions } from '@/hooks/Diary/usePlannedActions';
 
 interface PlannedMealRowProps {
   item: PlannedMealItem;
-  selectedDate: string;
-  mealName: string;
+  /** The meal's add and skip, which keep the row in place while they run. */
+  actions: Pick<PlannedActions, 'add' | 'skip'>;
+  /** Set while an add, skip or undo of this row is under way. */
+  state?: PlannedRowState;
   energyUnit: 'kcal' | 'kJ';
   convertEnergy: (
     value: number,
@@ -107,98 +103,20 @@ export const PlannedMacroFigures = ({
 };
 
 interface PlannedAddAllButtonProps {
-  items: PlannedMealItem[];
-  selectedDate: string;
-  mealName: string;
+  actions: Pick<PlannedActions, 'addAll' | 'openItems' | 'isAdding'>;
 }
 
 /** Adds every planned item of a meal to the diary, with one Undo. */
-export const PlannedAddAllButton = ({
-  items,
-  selectedDate,
-  mealName,
-}: PlannedAddAllButtonProps) => {
+export const PlannedAddAllButton = ({ actions }: PlannedAddAllButtonProps) => {
   const { t } = useTranslation();
-  const { timezone } = usePreferences();
-  const addMutation = useAddPlannedMealMutation();
-  const restoreMutation = useRestorePlannedMealMutation();
-
+  const items = actions.openItems;
   if (items.length < 2) return null;
-
-  const targetOf = (item: PlannedMealItem) => ({
-    template_id: item.template_id,
-    date: selectedDate,
-    item_key: item.item_key,
-  });
-
-  // Adding stamps the time it happens, so the meal sorts by when it was eaten.
-  const addTargetOf = (item: PlannedMealItem) => ({
-    ...targetOf(item),
-    entry_time: clockInZone(timezone),
-  });
-
-  const handleAddAll = async () => {
-    const added: {
-      item: PlannedMealItem;
-      ids: { food_entry_ids: string[]; food_entry_meal_ids: string[] };
-    }[] = [];
-    let failed: PlannedMealItem | null = null;
-    for (const item of items) {
-      try {
-        added.push({
-          item,
-          ids: await addMutation.mutateAsync(addTargetOf(item)),
-        });
-      } catch {
-        failed = item;
-        break;
-      }
-    }
-    // Nothing was added: the mutation's own error toast already says so.
-    if (added.length === 0) return;
-    // One toast only (they replace each other), so a partial failure is
-    // said here instead of being hidden by the success message.
-    toast({
-      title: failed
-        ? t(
-            'plannedMeals.addedSome',
-            'Added {{count}} of {{total}} to {{mealName}}',
-            {
-              count: added.length,
-              total: items.length,
-              mealName,
-            }
-          )
-        : t('plannedMeals.addedAll', 'Added {{count}} items to {{mealName}}', {
-            count: added.length,
-            mealName,
-          }),
-      description: failed
-        ? t('plannedMeals.couldNotAdd', "Couldn't add {{name}}. Try again.", {
-            name: failed.name,
-          })
-        : undefined,
-      action: (
-        <ToastAction
-          altText={t('plannedMeals.undo', 'Undo')}
-          onClick={() => {
-            added.forEach(({ item, ids }) =>
-              restoreMutation.mutate({ ...targetOf(item), ...ids })
-            );
-          }}
-        >
-          {t('plannedMeals.undo', 'Undo')}
-        </ToastAction>
-      ),
-    });
-  };
-
   return (
     <Button
       type="button"
       variant="outline"
-      disabled={addMutation.isPending}
-      onClick={() => void handleAddAll()}
+      disabled={actions.isAdding}
+      onClick={() => void actions.addAll(items)}
     >
       {t('plannedMeals.addAll', 'Add all {{count}} to diary', {
         count: items.length,
@@ -208,14 +126,45 @@ export const PlannedAddAllButton = ({
 };
 
 /**
+ * The look of a held row. An undone add starts faded and an undone skip
+ * starts closed, then each changes on the next frame so the CSS animates.
+ */
+const useRowLook = (state: PlannedRowState | undefined) => {
+  const [started, setStarted] = useState(false);
+  const waiting = (state === 'unsettling' || state === 'entering') && !started;
+  useEffect(() => {
+    if (!waiting) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setStarted(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [waiting]);
+  const faded = state === 'settled' || (state === 'unsettling' && waiting);
+  return {
+    /** Added: the dashed border, the badge and the buttons fade out. */
+    faded,
+    /** Skipped: the row dims while the server confirms. */
+    dimmed: state === 'dimmed' || state === 'collapsing',
+    /** Closed up: confirmed skip, or an undone skip about to open. */
+    closed: state === 'collapsing' || (state === 'entering' && waiting),
+    /** Clips the row only while its height animates. */
+    clipped: state === 'collapsing' || state === 'entering',
+  };
+};
+
+/**
  * One planned item in a diary meal: a meal plan's item or a one-off. It is
  * not a diary entry, so nothing here counts toward the day's totals until the
  * person adds it. It sits in the meal's list among the logged rows.
  */
 export const PlannedMealRow = ({
   item,
-  selectedDate,
-  mealName,
+  actions,
+  state,
   energyUnit,
   convertEnergy,
   onOpenImages,
@@ -226,69 +175,10 @@ export const PlannedMealRow = ({
   handle,
 }: PlannedMealRowProps) => {
   const { t } = useTranslation();
-  const { timezone, timeFormat } = usePreferences();
-  const addMutation = useAddPlannedMealMutation();
-  const skipMutation = useSkipPlannedMealMutation();
-  const restoreMutation = useRestorePlannedMealMutation();
-
-  const target = {
-    template_id: item.template_id,
-    date: selectedDate,
-    item_key: item.item_key,
-  };
-
-  const handleAdd = () => {
-    // Stamps the time it happens; the server keeps a planned time instead.
-    addMutation.mutate(
-      { ...target, entry_time: clockInZone(timezone) },
-      {
-        onSuccess: (added) => {
-          toast({
-            title: t('plannedMeals.added', 'Added {{name}} to {{mealName}}', {
-              name: item.name,
-              mealName,
-            }),
-            action: (
-              <ToastAction
-                altText={t('plannedMeals.undo', 'Undo')}
-                onClick={() =>
-                  restoreMutation.mutate({
-                    ...target,
-                    food_entry_ids: added.food_entry_ids,
-                    food_entry_meal_ids: added.food_entry_meal_ids,
-                  })
-                }
-              >
-                {t('plannedMeals.undo', 'Undo')}
-              </ToastAction>
-            ),
-          });
-        },
-      }
-    );
-  };
-
-  const handleSkip = () => {
-    skipMutation.mutate(target, {
-      onSuccess: () => {
-        toast({
-          title: t('plannedMeals.skipped', 'Skipped {{name}} for this day', {
-            name: item.name,
-          }),
-          action: (
-            <ToastAction
-              altText={t('plannedMeals.undo', 'Undo')}
-              onClick={() => restoreMutation.mutate(target)}
-            >
-              {t('plannedMeals.undo', 'Undo')}
-            </ToastAction>
-          ),
-        });
-      },
-    });
-  };
-
-  const busy = addMutation.isPending || skipMutation.isPending;
+  const { timeFormat } = usePreferences();
+  const look = useRowLook(state);
+  // A row being added, skipped or put back takes no more clicks.
+  const busy = state !== undefined;
   const energyLabel =
     energyUnit === 'kcal'
       ? t('common.kcalUnit', 'kcal')
@@ -313,7 +203,7 @@ export const PlannedMealRow = ({
       {formatTimeOfDayString(item.entry_time, timeFormat)}
     </button>
   ) : null;
-  const actions = (
+  const buttons = (
     <>
       <Button
         variant="outline"
@@ -327,7 +217,7 @@ export const PlannedMealRow = ({
       <Button
         className="min-h-11 flex-1 sm:flex-none"
         disabled={busy}
-        onClick={handleAdd}
+        onClick={() => actions.add(item)}
       >
         {t('plannedMeals.addToDiary', 'Add to diary')}
       </Button>
@@ -335,7 +225,7 @@ export const PlannedMealRow = ({
         variant="ghost"
         className="min-h-11"
         disabled={busy}
-        onClick={handleSkip}
+        onClick={() => actions.skip(item)}
         aria-label={t('plannedMeals.skipNamed', 'Skip {{name}} for this day', {
           name: item.name,
         })}
@@ -345,7 +235,13 @@ export const PlannedMealRow = ({
     </>
   );
   const badge = (
-    <Badge variant="outline" className="w-fit gap-1 text-xs">
+    <Badge
+      variant="outline"
+      className={cn(
+        'w-fit gap-1 text-xs transition-opacity duration-200',
+        look.faded && 'opacity-0'
+      )}
+    >
       <CalendarClock className="h-3 w-3" aria-hidden="true" />
       {item.template_id === null && !item.template_name
         ? t('plannedMeals.oneOffBadge', 'Planned · one-off')
@@ -376,13 +272,42 @@ export const PlannedMealRow = ({
           .join(' · ')
       : null;
 
+  // The dashed border sits on top of the row, so it fades instead of
+  // snapping to the logged row's look.
+  const dashedOverlay = cn(
+    "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:border-2 before:border-dashed before:border-muted-foreground/40 before:transition-opacity before:duration-200 before:content-['']",
+    look.faded && 'before:opacity-0'
+  );
+  // Dims a skipped row and closes it up once the skip is confirmed.
+  const frame = (row: ReactNode) => (
+    <div
+      className={cn(
+        'grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-[450ms] ease-out',
+        look.dimmed && 'opacity-35',
+        look.closed && 'grid-rows-[0fr] opacity-0'
+      )}
+      aria-busy={busy || undefined}
+    >
+      <div className={cn('min-h-0', look.clipped && 'overflow-hidden')}>
+        {row}
+      </div>
+    </div>
+  );
+
   if (isMobile) {
     const calories = cells.find((c) => c.nutrient === 'calories');
     const others = cells
       .filter((c) => c.nutrient !== 'calories')
       .slice(0, MOBILE_ENTRY_NUTRIENT_LIMIT);
-    return (
-      <div className="rounded-xl border-2 border-dashed border-muted-foreground/40 bg-card p-4 shadow-sm dark:bg-secondary/50">
+    return frame(
+      <div
+        className={cn(
+          // The logged row's own border, under a dashed one that fades.
+          'relative rounded-xl border bg-card p-4 shadow-sm transition-[border-color] duration-200 dark:bg-secondary/50',
+          dashedOverlay,
+          !look.faded && 'border-transparent'
+        )}
+      >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
           <div className="min-w-0">
             <div className="flex items-start gap-3">
@@ -463,15 +388,30 @@ export const PlannedMealRow = ({
             ))}
           </div>
         )}
-        <div className="mt-3 flex items-center gap-2 border-t pt-3">
-          {actions}
-          {handle && <div className="ml-auto">{handle}</div>}
+        {/* A logged row has no button bar: it fades, then closes up. */}
+        <div
+          className={cn(
+            'grid grid-rows-[1fr] [transition:opacity_200ms_ease,grid-template-rows_200ms_ease_200ms]',
+            look.faded && 'pointer-events-none grid-rows-[0fr] opacity-0'
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="mt-3 flex items-center gap-2 border-t pt-3">
+              {buttons}
+              {handle && <div className="ml-auto">{handle}</div>}
+            </div>
+          </div>
         </div>
       </div>
     );
   }
-  return (
-    <div className="flex flex-col justify-between gap-4 rounded-lg border-2 border-dashed border-muted-foreground/40 bg-gray-50 p-3 dark:bg-gray-800 sm:flex-row sm:items-center">
+  return frame(
+    <div
+      className={cn(
+        'relative flex flex-col justify-between gap-4 rounded-lg bg-gray-50 p-3 dark:bg-gray-800 sm:flex-row sm:items-center',
+        dashedOverlay
+      )}
+    >
       {image && (
         <button
           type="button"
@@ -539,8 +479,13 @@ export const PlannedMealRow = ({
           <p className="mt-2 text-sm text-muted-foreground">{foodsLine}</p>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        {actions}
+      <div
+        className={cn(
+          'flex items-center gap-2 transition-opacity duration-200',
+          look.faded && 'pointer-events-none opacity-0'
+        )}
+      >
+        {buttons}
         {handle}
       </div>
     </div>

@@ -6,7 +6,7 @@ import plannedMealRepository from '../models/plannedMealRepository.js';
 import plannedFoodItemRepository from '../models/plannedFoodItemRepository.js';
 import {
   MealOrderRowMissingError,
-  placeLoggedRow,
+  placeRow,
   setMealPositions,
 } from '../models/mealOrderRepository.js';
 import { createFoodEntry } from '../models/foodEntry.js';
@@ -41,7 +41,8 @@ vi.mock('../models/mealOrderRepository.js', async () => {
   return {
     MealOrderRowMissingError: actual.MealOrderRowMissingError,
     setMealPositions: vi.fn().mockResolvedValue(undefined),
-    placeLoggedRow: vi.fn().mockResolvedValue(undefined),
+    getLoggedMealRows: vi.fn().mockResolvedValue([]),
+    placeRow: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -334,6 +335,14 @@ describe('adding a placed, timed one-off', () => {
       expect.objectContaining({ entry_time: '08:15' }),
       userId
     );
-    expect(placeLoggedRow).toHaveBeenCalledWith(userId, 'foodEntry', entryA, 3);
+    // The entry takes the planned item's place, and the item keeps it for undo.
+    expect(setMealPositions).toHaveBeenLastCalledWith(
+      userId,
+      userId,
+      day,
+      toast.meal_type_id,
+      [{ kind: 'foodEntry', id: entryA, sort_order: 0 }]
+    );
+    expect(placeRow).toHaveBeenCalledWith(userId, 'plannedItem', copyId, 0);
   });
 });

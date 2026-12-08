@@ -105,19 +105,80 @@ export async function setMealPositions(
   }
 }
 
-/** Puts a new logged row in the place a planned item held. */
-export async function placeLoggedRow(
+/** A top-level row of a logged diary meal, with what decides its place. */
+export interface LoggedMealRow {
+  kind: 'foodEntry' | 'foodEntryMeal';
+  id: string;
+  sort_order: number | null;
+  entry_time: string | null;
+  created_at: string | null;
+}
+
+/**
+ * The logged rows of one diary meal: logged meals and the foods that are not
+ * part of one (a logged meal's foods are not rows of their own).
+ */
+export async function getLoggedMealRows(
   userId: string,
-  kind: 'foodEntry' | 'foodEntryMeal',
+  date: string,
+  mealTypeId: string
+): Promise<LoggedMealRow[]> {
+  const client = await getClient(userId);
+  try {
+    const result = await client.query(
+      `SELECT 'foodEntry' AS kind, id, sort_order,
+              to_char(entry_time, 'HH24:MI:SS') AS entry_time, created_at
+         FROM food_entries
+        WHERE user_id = $1 AND entry_date = $2 AND meal_type_id = $3
+          AND food_entry_meal_id IS NULL
+       UNION ALL
+       SELECT 'foodEntryMeal' AS kind, id, sort_order,
+              to_char(entry_time, 'HH24:MI:SS') AS entry_time, created_at
+         FROM food_entry_meals
+        WHERE user_id = $1 AND entry_date = $2 AND meal_type_id = $3`,
+      [userId, date, mealTypeId]
+    );
+    const rows = result.rows as {
+      kind: 'foodEntry' | 'foodEntryMeal';
+      id: string;
+      sort_order: number | null;
+      entry_time: string | null;
+      created_at: Date | null;
+    }[];
+    return rows.map((row) => ({
+      kind: row.kind,
+      id: row.id,
+      sort_order: row.sort_order === null ? null : Number(row.sort_order),
+      entry_time: row.entry_time,
+      created_at: row.created_at
+        ? new Date(row.created_at).toISOString()
+        : null,
+    }));
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Stores one row's place, whatever its state: used to give a one-off planned
+ * item the place its entry took, so an undo puts it back there.
+ */
+export async function placeRow(
+  userId: string,
+  kind: 'foodEntry' | 'foodEntryMeal' | 'plannedItem',
   id: string,
   sortOrder: number
 ): Promise<void> {
+  const table =
+    kind === 'foodEntry'
+      ? 'food_entries'
+      : kind === 'foodEntryMeal'
+        ? 'food_entry_meals'
+        : 'planned_food_items';
   const client = await getClient(userId);
   try {
     await client.query(
-      kind === 'foodEntry'
-        ? 'UPDATE food_entries SET sort_order = $1 WHERE id = $2 AND user_id = $3'
-        : 'UPDATE food_entry_meals SET sort_order = $1 WHERE id = $2 AND user_id = $3',
+      `UPDATE ${table} SET sort_order = $1 WHERE id = $2 AND user_id = $3`,
       [sortOrder, id, userId]
     );
   } finally {

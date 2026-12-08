@@ -9,6 +9,8 @@ interface SortableRowProps {
   /** Accessible name for the handle, e.g. "Reorder Oatmeal". */
   handleLabel: string;
   disabled?: boolean;
+  /** Extra classes for the row's outer element. */
+  className?: string;
   /** Renders the row; place `handle` where the grip should appear. */
   children: (handle: ReactNode) => ReactNode;
 }
@@ -24,6 +26,7 @@ const SortableRow = ({
   id,
   handleLabel,
   disabled = false,
+  className,
   children,
 }: SortableRowProps) => {
   const {
@@ -64,6 +67,7 @@ const SortableRow = ({
       }}
       className={cn(
         'relative',
+        className,
         isDragging && 'z-10 rounded-lg opacity-90 shadow-lg ring-2 ring-primary'
       )}
     >

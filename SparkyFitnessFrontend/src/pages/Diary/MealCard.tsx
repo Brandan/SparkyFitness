@@ -73,6 +73,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useMealReorder } from '@/hooks/Diary/useMealReorder';
+import { usePlannedActions } from '@/hooks/Diary/usePlannedActions';
 import SortableRow from '@/components/SortableRow';
 import {
   MOBILE_ENTRY_NUTRIENT_LIMIT,
@@ -389,9 +390,16 @@ const MealCard = ({
   debug(loggingLevel, 'MealCard: meal.entries:', meal.entries);
   const [editingFood, setEditingFood] = useState<Food | null>(null); // Changed from editingFoodEntry to editingFood
   // Drag to reorder: logged and planned rows share one stored order.
-  const reorder = useMealReorder({
+  // Add and skip hold a planned row in place until the diary catches up.
+  const plannedActions = usePlannedActions({
+    selectedDate,
+    mealName: meal.name,
     entries: meal.entries,
     plannedItems,
+  });
+  const reorder = useMealReorder({
+    entries: plannedActions.entries,
+    plannedItems: plannedActions.plannedItems,
     date: selectedDate,
     mealTypeId,
   });
@@ -527,8 +535,7 @@ const MealCard = ({
   );
 
   const plannedRowProps = {
-    selectedDate,
-    mealName: meal.name,
+    actions: plannedActions,
     energyUnit,
     convertEnergy,
     onOpenImages: openLightbox,
@@ -643,11 +650,7 @@ const MealCard = ({
               )}
             </div>
             <div className="flex flex-wrap gap-2 sm:gap-4 justify-end">
-              <PlannedAddAllButton
-                items={plannedItems}
-                selectedDate={selectedDate}
-                mealName={meal.name}
-              />
+              <PlannedAddAllButton actions={plannedActions} />
               <Dialog
                 open={isFoodSearchOpen}
                 onOpenChange={handleFoodSearchOpenChange}
@@ -834,18 +837,31 @@ const MealCard = ({
                         { name: row.name }
                       );
                       if (row.type === 'planned') {
+                        const rowState = plannedActions.states.get(row.key);
                         return (
                           <SortableRow
                             key={row.key}
                             id={row.key}
                             handleLabel={reorderHandleLabel}
-                            disabled={reorder.isSaving}
+                            disabled={
+                              reorder.isSaving || rowState !== undefined
+                            }
+                            // A skipped row's gap closes with it.
+                            className={cn(
+                              'transition-[margin] duration-[450ms] ease-out',
+                              rowState === 'collapsing' && 'mb-0'
+                            )}
                           >
                             {(handle) => (
                               <PlannedMealRow
                                 {...plannedRowProps}
                                 item={row.item}
-                                handle={canReorder ? handle : undefined}
+                                state={rowState}
+                                handle={
+                                  canReorder && rowState === undefined
+                                    ? handle
+                                    : undefined
+                                }
                               />
                             )}
                           </SortableRow>
