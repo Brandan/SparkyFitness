@@ -109,3 +109,46 @@ export const VarianceBadge = ({
     </span>
   );
 };
+
+interface SignedAmountProps {
+  /** Eaten (or eaten plus planned) minus the goal. Positive is over. */
+  delta: number;
+  /** Formats the absolute amount, e.g. `(n) => Math.round(n).toString()`. */
+  format: (amount: number) => string;
+  className?: string;
+}
+
+/**
+ * "−527" under the goal, "+7" over it. The sign carries the meaning; amber
+ * marks only going over. Renders nothing when the amount rounds to zero.
+ */
+export const SignedAmount = ({
+  delta,
+  format,
+  className,
+}: SignedAmountProps) => {
+  const { t } = useTranslation();
+  const text = format(Math.abs(delta));
+  if (!(parseFloat(text.replace(/,/g, '')) > 0)) return null;
+  const over = delta > 0;
+  return (
+    <span
+      data-testid="signed-amount"
+      aria-label={`${over ? '+' : '\u2212'}${text} ${
+        over
+          ? t('diary.variance.over', 'over')
+          : t('diary.variance.under', 'under')
+      }`}
+      className={cn(
+        'whitespace-nowrap font-semibold tabular-nums',
+        over
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-gray-600 dark:text-slate-300',
+        className
+      )}
+    >
+      {over ? '+' : '\u2212'}
+      {text}
+    </span>
+  );
+};

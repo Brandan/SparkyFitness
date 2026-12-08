@@ -4763,11 +4763,8 @@
       "moved": "Moved {{name}}"
     },
     "stickyBar": {
-      "macroLabel": "{{name}} {{eaten}} of {{goal}} g",
-      "ofGoal": "/ {{goal}} {{unit}}",
-      "left": "{{amount}} left",
-      "over": "{{amount}} over",
-      "planned": "+{{amount}} planned",
+      "ofGoal": "/ {{goal}}{{suffix}}",
+      "calories": "Calories",
       "protein": "Protein",
       "carbs": "Carbs",
       "fat": "Fat"

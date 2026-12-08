@@ -22,8 +22,7 @@ import {
 import CopyFoodEntryDialog from './CopyFoodEntryDialog';
 import { ExpandedGoals } from '@/types/goals';
 import type { PlannedNutrition } from '@workspace/shared';
-import { PlannedProgressBar, VarianceBadge } from './PlannedVariance';
-import { getPlannedVariance } from './plannedVarianceMath';
+import { PlannedProgressBar, SignedAmount } from './PlannedVariance';
 
 export interface DayTotals {
   calories: number; // Stored internally as kcal
@@ -258,59 +257,69 @@ const NutritionSummaryCard = ({
                   )
                 : metadata.targetMax;
 
-            // A maximum already says "N over" under the number when passed.
-            const variance =
-              !hasPlanned && goalType === 'maximum'
-                ? null
-                : getPlannedVariance(
-                    comparisonTotal,
-                    hasPlanned ? planned : 0,
-                    goal
-                  );
-
-            const subLine = isTargetType
+            const targetRangeLine = isTargetType
               ? `${formatNutrientValue(nutrient, targetMinVal, customNutrients)}–${formatNutrientValue(nutrient, targetMaxVal, customNutrients)}${unit}`
-              : goalType === 'maximum' && isOverLimit
-                ? `${formatNutrientValue(nutrient, comparisonTotal - goal, customNutrients)}${unit} ${t('diary.over', 'over')}`
-                : `${t('diary.of', 'of')} ${displayGoal}${unit}`;
+              : null;
 
             const showCheck =
               (goalType === 'maximum' && goal > 0 && !isOverLimit) ||
               (isTargetType && inTargetRange);
 
             return (
-              <div key={nutrient} className="text-center">
-                <div
-                  className={`text-lg sm:text-xl font-bold ${colorClass} flex items-center justify-center gap-1`}
-                >
-                  {displayTotal}
-                  {unit}
-                  {showCheck && (
-                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                  )}
-                </div>
-                {variance && (
-                  <div className="leading-tight">
-                    <VarianceBadge
-                      variance={variance}
-                      format={(n) => formatAmount(n)}
-                      unit={unit}
-                      showWord
-                      warnOver={
-                        nutrient === 'calories' || goalType === 'maximum'
-                      }
-                    />
-                  </div>
-                )}
-                <div className="text-xs text-gray-500 leading-tight">
-                  {subLine}
-                </div>
+              <div key={nutrient}>
                 <div
                   className="text-xs text-gray-500 truncate w-full"
                   title={label}
                 >
                   {label}
+                  {nutrient === 'calories' && (
+                    <span className="ml-1">{unit}</span>
+                  )}
                 </div>
+                <div className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
+                  <span
+                    className={`text-lg sm:text-xl font-bold ${colorClass} flex items-center gap-1`}
+                  >
+                    {displayTotal}
+                    {showCheck && (
+                      <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    )}
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {`/ ${displayGoal}${nutrient === 'calories' ? '' : ` ${unit}`}`}
+                  </span>
+                  {goal > 0 && (
+                    <SignedAmount
+                      delta={comparisonTotal - goal}
+                      format={formatAmount}
+                      className="text-sm"
+                    />
+                  )}
+                </div>
+                {hasPlanned && (
+                  <div
+                    className="text-xs text-gray-500 dark:text-slate-400 leading-tight"
+                    title={`${formatAmount(comparisonTotal + planned)}${unit} ${t('diary.withPlanned', 'with planned')}`}
+                  >
+                    {formatAmount(comparisonTotal + planned)}{' '}
+                    {t('diary.planned', 'planned')}
+                    {goal > 0 && (
+                      <>
+                        {' ('}
+                        <SignedAmount
+                          delta={comparisonTotal + planned - goal}
+                          format={formatAmount}
+                        />
+                        {')'}
+                      </>
+                    )}
+                  </div>
+                )}
+                {targetRangeLine && (
+                  <div className="text-xs text-gray-500 leading-tight">
+                    {targetRangeLine}
+                  </div>
+                )}
                 <PlannedProgressBar
                   className="mt-1"
                   eaten={comparisonTotal}
@@ -318,21 +327,6 @@ const NutritionSummaryCard = ({
                   goal={goal}
                   color={barColor}
                 />
-                {hasPlanned && (
-                  <div
-                    className="text-xs text-gray-500 dark:text-slate-400 mt-1 leading-tight"
-                    title={`${formatAmount(comparisonTotal + planned)}${unit} ${t('diary.withPlanned', 'with planned')}`}
-                  >
-                    +{displayPlanned}
-                    {unit} {t('diary.planned', 'planned')}
-                    {nutrient === 'calories' && (
-                      <div>
-                        {formatAmount(comparisonTotal + planned)}
-                        {unit} {t('diary.withPlanned', 'with planned')}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })}
