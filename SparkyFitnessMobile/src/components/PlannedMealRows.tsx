@@ -1,10 +1,18 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
 import {
   sumPlannedNutrition,
+  type PlannedRowState,
   type PlannedItemChanges,
   type PlannedMealItem,
   type PlannedNutrition,
@@ -15,6 +23,7 @@ import { useFoodImageSourceContext } from './FoodImageSourceProvider';
 import { useOpenLightbox } from './LightboxProvider';
 import { usableFoodImages } from '../utils/foodImages';
 import { usePlannedMealMutations } from '../hooks/usePlannedMeals';
+import type { PlannedActions } from '../hooks/usePlannedActions';
 import { useEnergyUnit } from '../hooks/useEnergyUnit';
 import { energyUnitLabel, formatEnergyNumber } from '../utils/energyUnit';
 import { DECIMAL_INPUT_REGEX, parseDecimalInput } from '../utils/numericInput';
@@ -27,10 +36,16 @@ import CalendarSheet, { type CalendarSheetRef } from './CalendarSheet';
 import TimeSheet, { type TimeSheetRef } from './TimeSheet';
 import DateSelectRow from './DateSelectRow';
 
+/** How long the border and buttons take to fade, in ms. */
+const FADE_MS = 200;
+
 interface PlannedMealRowProps {
   item: PlannedMealItem;
   /** The day the item is planned on. */
   date: string;
+  actions: Pick<PlannedActions, 'add' | 'skip'>;
+  /** How the row looks while an add, skip or undo is under way. */
+  state?: PlannedRowState;
 }
 
 const formatQuantity = (quantity: number, unit: string) =>
@@ -310,125 +325,21 @@ export const plannedKcal = (items: PlannedMealItem[]): number | null => {
   return Math.round(sumPlannedNutrition(items).calories);
 };
 
-const addTargetOf = (item: PlannedMealItem, date: string) => {
-  // Stamps the time it happens; the server keeps a planned time instead.
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return {
-    template_id: item.template_id,
-    date,
-    item_key: item.item_key,
-    entry_time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-  };
-};
-
-const targetOf = (item: PlannedMealItem, date: string) => ({
-  template_id: item.template_id,
-  date,
-  item_key: item.item_key,
-});
-
-/** A toast with a visible Undo button. */
-const useUndoToast = () => {
-  const { t } = useTranslation();
-  return (title: string, undo: () => Promise<void>, detail?: string) => {
-    Toast.show({
-      type: 'info',
-      text1: title,
-      text2: detail,
-      visibilityTime: 6000,
-      props: {
-        action: {
-          label: t('plannedMeals.undo', { defaultValue: 'Undo' }),
-          onPress: () => {
-            Toast.hide();
-            undo().catch(() => {
-              Toast.show({
-                type: 'error',
-                text1: t('plannedMeals.undoError', {
-                  defaultValue: 'Could not undo that.',
-                }),
-              });
-            });
-          },
-        },
-      },
-    });
-  };
-};
-
 /** Adds every planned item of a meal to the diary, with one Undo. */
 export const PlannedAddAllButton: React.FC<{
-  items: PlannedMealItem[];
-  date: string;
-}> = ({ items, date }) => {
+  actions: Pick<PlannedActions, 'addAll' | 'openItems' | 'isAdding'>;
+}> = ({ actions }) => {
   const { t } = useTranslation();
-  const { addPlannedMealAsync, restorePlannedMealAsync, isPending } =
-    usePlannedMealMutations(date);
-  const showUndo = useUndoToast();
-
+  const items = actions.openItems;
   if (items.length < 2) return null;
-
-  const handleAddAll = async () => {
-    const added: {
-      item: PlannedMealItem;
-      ids: { food_entry_ids: string[]; food_entry_meal_ids: string[] };
-    }[] = [];
-    let failed: PlannedMealItem | null = null;
-    for (const item of items) {
-      try {
-        added.push({
-          item,
-          ids: await addPlannedMealAsync(addTargetOf(item, date)),
-        });
-      } catch {
-        failed = item;
-        break;
-      }
-    }
-    if (added.length === 0) {
-      Toast.show({
-        type: 'error',
-        text1: t('plannedMeals.addError', {
-          defaultValue: 'Could not add the planned meal to your diary.',
-        }),
-      });
-      return;
-    }
-    // One toast only (a new one replaces the last), so a partial failure is
-    // said here instead of being hidden by the success message.
-    showUndo(
-      failed
-        ? t('plannedMeals.addedSome', {
-            defaultValue: 'Added {{added}} of {{total}} to your diary',
-            added: added.length,
-            total: items.length,
-          })
-        : t('plannedMeals.addedAll', {
-            defaultValue: 'Added {{count}} items to your diary',
-            count: added.length,
-          }),
-      async () => {
-        for (const { item, ids } of added) {
-          await restorePlannedMealAsync({ ...targetOf(item, date), ...ids });
-        }
-      },
-      failed
-        ? t('plannedMeals.couldNotAdd', {
-            defaultValue: "Couldn't add {{name}}. Try again.",
-            name: failed.name,
-          })
-        : undefined
-    );
-  };
 
   return (
     <View className="items-end">
       <Button
         variant="secondary"
         className="min-h-11 py-2 px-4"
-        disabled={isPending}
-        onPress={() => void handleAddAll()}
+        disabled={actions.isAdding}
+        onPress={() => void actions.addAll(items)}
       >
         {t('plannedMeals.addAll', {
           defaultValue: 'Add all {{count}} to diary',
@@ -447,21 +358,16 @@ export const PlannedAddAllButton: React.FC<{
 export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
   item,
   date,
+  actions,
+  state,
 }) => {
   const { t } = useTranslation();
   const energyUnit = useEnergyUnit();
   const { preferences } = usePreferences();
-  const {
-    addPlannedMealAsync,
-    skipPlannedMealAsync,
-    restorePlannedMealAsync,
-    editPlannedItemAsync,
-    isPending,
-  } = usePlannedMealMutations(date);
+  const { editPlannedItemAsync, isPending } = usePlannedMealMutations(date);
   const [editing, setEditing] = useState(false);
   const getImageSource = useFoodImageSourceContext();
   const openLightbox = useOpenLightbox();
-  const showUndo = useUndoToast();
   const [proteinColor, carbsColor, fatColor] = useCSSVariable([
     '--color-cat-blue',
     '--color-cat-amber',
@@ -471,52 +377,6 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
     protein: proteinColor,
     carbs: carbsColor,
     fat: fatColor,
-  };
-
-  const handleAdd = async () => {
-    try {
-      const added = await addPlannedMealAsync(addTargetOf(item, date));
-      showUndo(
-        t('plannedMeals.added', {
-          defaultValue: 'Added {{name}} to {{meal}}',
-          name: item.name,
-          meal: item.meal_type_name ?? '',
-        }),
-        () =>
-          restorePlannedMealAsync({
-            ...targetOf(item, date),
-            food_entry_ids: added.food_entry_ids,
-            food_entry_meal_ids: added.food_entry_meal_ids,
-          })
-      );
-    } catch {
-      Toast.show({
-        type: 'error',
-        text1: t('plannedMeals.addError', {
-          defaultValue: 'Could not add the planned meal to your diary.',
-        }),
-      });
-    }
-  };
-
-  const handleSkip = async () => {
-    try {
-      await skipPlannedMealAsync(targetOf(item, date));
-      showUndo(
-        t('plannedMeals.skipped', {
-          defaultValue: 'Skipped {{name}} for this day',
-          name: item.name,
-        }),
-        () => restorePlannedMealAsync(targetOf(item, date))
-      );
-    } catch {
-      Toast.show({
-        type: 'error',
-        text1: t('plannedMeals.skipError', {
-          defaultValue: 'Could not skip the planned meal.',
-        }),
-      });
-    }
   };
 
   const handleSave = (changes: PlannedItemChanges) => {
@@ -555,8 +415,33 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
     ? formatTimeLabel(item.entry_time, preferences?.time_format)
     : null;
 
+  // While an add, skip or undo runs the row stays put: added, the dashed
+  // border and the buttons fade out; skipped, the whole row dims.
+  const busy = state !== undefined;
+  const faded = state === 'settled';
+  const dimmed = state === 'dimmed';
+  const borderOpacity = useSharedValue(faded ? 0 : 1);
+  const rowOpacity = useSharedValue(dimmed ? 0.35 : 1);
+  useEffect(() => {
+    borderOpacity.value = withTiming(faded ? 0 : 1, { duration: FADE_MS });
+    rowOpacity.value = withTiming(dimmed ? 0.35 : 1, { duration: FADE_MS });
+  }, [faded, dimmed, borderOpacity, rowOpacity]);
+  const borderStyle = useAnimatedStyle(() => ({
+    opacity: borderOpacity.value,
+  }));
+  const rowStyle = useAnimatedStyle(() => ({ opacity: rowOpacity.value }));
+
   return (
-    <View className="rounded-lg border-2 border-dashed border-border-strong px-2 py-1.5 gap-2 mb-2">
+    <Animated.View
+      className="rounded-lg border-2 border-transparent px-2 py-1.5 gap-2 mb-2"
+      style={rowStyle}
+      accessibilityState={{ busy }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        className="absolute -inset-0.5 rounded-lg border-2 border-dashed border-border-strong"
+        style={borderStyle}
+      />
       <View className="flex-row items-center">
         {image ? (
           <View style={{ opacity: 0.85, marginRight: 8 }}>
@@ -604,7 +489,7 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
           </Text>
         ) : null}
       </View>
-      {editing ? (
+      {editing && !busy ? (
         <PlannedItemEditor
           item={item}
           date={date}
@@ -612,12 +497,16 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
           onCancel={() => setEditing(false)}
           onSave={handleSave}
         />
-      ) : (
-        <View className="flex-row gap-2">
+      ) : !faded ? (
+        <Animated.View
+          className="flex-row gap-2"
+          entering={FadeIn.duration(FADE_MS)}
+          exiting={FadeOut.duration(FADE_MS)}
+        >
           <Button
             variant="ghost"
             className="min-h-11 py-3 px-4"
-            disabled={isPending}
+            disabled={isPending || busy}
             onPress={() => setEditing(true)}
             accessibilityLabel={t('plannedMeals.editNamed', {
               defaultValue: 'Edit {{name}}',
@@ -629,8 +518,8 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
           <Button
             variant="primary"
             className="flex-1 py-3"
-            disabled={isPending}
-            onPress={() => void handleAdd()}
+            disabled={isPending || busy}
+            onPress={() => actions.add(item)}
           >
             {t('plannedMeals.addToDiary', {
               defaultValue: 'Add to diary',
@@ -639,8 +528,8 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
           <Button
             variant="ghost"
             className="min-h-11 py-3 px-4"
-            disabled={isPending}
-            onPress={() => void handleSkip()}
+            disabled={isPending || busy}
+            onPress={() => actions.skip(item)}
             accessibilityLabel={t('plannedMeals.skipNamed', {
               defaultValue: 'Skip {{name}} for this day',
               name: item.name,
@@ -648,8 +537,8 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
           >
             {t('plannedMeals.skip', { defaultValue: 'Skip' })}
           </Button>
-        </View>
-      )}
-    </View>
+        </Animated.View>
+      ) : null}
+    </Animated.View>
   );
 };

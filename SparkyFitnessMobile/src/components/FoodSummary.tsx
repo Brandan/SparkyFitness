@@ -3,7 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { View, Text, Pressable, type ViewInstance } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
-import type { PlannedMealItem } from '@workspace/shared';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
+import {
+  PLANNED_COLLAPSE_MS,
+  PLANNED_ENTER_MS,
+  type PlannedMealItem,
+} from '@workspace/shared';
 import type { FoodEntry } from '../types/foodEntries';
 import type { DailyGoals } from '../types/goals';
 import type { MealType } from '../types/mealTypes';
@@ -22,6 +31,7 @@ import {
   plannedKcal,
 } from './PlannedMealRows';
 import { useSetMealOrder } from '../hooks/usePlannedMeals';
+import { usePlannedActions } from '../hooks/usePlannedActions';
 import { buildMealRows, moveRow, type MealRow } from '../utils/mealRows';
 import {
   addPlannedOnlyGroups,
@@ -161,15 +171,22 @@ const MealSection: React.FC<MealSectionProps> = ({
   // Logged and planned rows share one stored order, so a planned row can sit
   // between logged ones. Reorder mode moves a row up or down; only positions
   // change, never a time.
+  // Add and skip hold a planned row in place until the diary catches up.
+  const plannedActions = usePlannedActions({
+    date: plannedDate ?? '',
+    entries: group.entries,
+    plannedItems: plannedDate ? plannedItems : [],
+  });
   const rows = useMemo(
-    () => buildMealRows(group.entries, plannedDate ? plannedItems : []),
-    [group.entries, plannedItems, plannedDate]
+    () => buildMealRows(plannedActions.entries, plannedActions.plannedItems),
+    [plannedActions.entries, plannedActions.plannedItems]
   );
   const setOrder = useSetMealOrder(plannedDate ?? '');
   const canReorder =
     !!plannedDate &&
     !!group.mealTypeId &&
     rows.length > 1 &&
+    plannedActions.states.size === 0 &&
     rows.every((row) => row.orderRow !== null);
   const [reordering, setReordering] = useState(false);
   const signature = rows.map((row) => row.key).join(',');
@@ -484,26 +501,50 @@ const MealSection: React.FC<MealSectionProps> = ({
                 </Pressable>
               </View>
             ))
-          : displayRows.map((row) =>
-              row.type === 'logged' ? (
-                <SwipeableFoodRow
+          : displayRows.map((row) => {
+              const rowState =
+                row.type === 'planned'
+                  ? plannedActions.states.get(row.key)
+                  : undefined;
+              // A confirmed skip leaves at once and fades out while the rows
+              // under it slide up.
+              if (rowState === 'collapsing') return null;
+              return (
+                <Animated.View
                   key={row.key}
-                  entry={row.entry}
-                  nutrition={calculateEntryNutrition(row.entry)}
-                  onAdjustServing={onAdjustServing}
-                  onCopy={onCopyEntry}
-                  selection={getRowSelection?.(row.entry)}
-                />
-              ) : (
-                <PlannedMealRow
-                  key={row.key}
-                  item={row.item}
-                  date={plannedDate ?? ''}
-                />
-              )
-            )}
+                  layout={LinearTransition.duration(PLANNED_COLLAPSE_MS)}
+                  entering={
+                    rowState === 'entering'
+                      ? FadeIn.duration(PLANNED_ENTER_MS)
+                      : undefined
+                  }
+                  exiting={
+                    rowState === 'dimmed'
+                      ? FadeOut.duration(PLANNED_COLLAPSE_MS)
+                      : undefined
+                  }
+                >
+                  {row.type === 'logged' ? (
+                    <SwipeableFoodRow
+                      entry={row.entry}
+                      nutrition={calculateEntryNutrition(row.entry)}
+                      onAdjustServing={onAdjustServing}
+                      onCopy={onCopyEntry}
+                      selection={getRowSelection?.(row.entry)}
+                    />
+                  ) : (
+                    <PlannedMealRow
+                      item={row.item}
+                      date={plannedDate ?? ''}
+                      actions={plannedActions}
+                      state={rowState}
+                    />
+                  )}
+                </Animated.View>
+              );
+            })}
         {plannedDate && !reordering ? (
-          <PlannedAddAllButton items={plannedItems} date={plannedDate} />
+          <PlannedAddAllButton actions={plannedActions} />
         ) : null}
         {actions}
       </View>

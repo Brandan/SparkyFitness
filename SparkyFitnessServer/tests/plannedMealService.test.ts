@@ -8,6 +8,11 @@ import { createFoodEntriesFromTemplate } from '../models/foodTemplate.js';
 import { createFoodEntry } from '../models/foodEntry.js';
 import { setFoodEntryTimes } from '../models/foodEntryTimeRepository.js';
 import { ValidationError } from '../utils/errors.js';
+import {
+  getLoggedMealRows,
+  placeRow,
+  setMealPositions,
+} from '../models/mealOrderRepository.js';
 
 vi.mock('../models/plannedMealRepository.js', () => ({
   default: {
@@ -45,6 +50,15 @@ vi.mock('../models/foodEntryTimeRepository.js', () => ({
 
 vi.mock('../models/foodTemplate.js', () => ({
   createFoodEntriesFromTemplate: vi.fn(),
+}));
+
+vi.mock('../models/mealOrderRepository.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../models/mealOrderRepository.js')
+  >()),
+  getLoggedMealRows: vi.fn().mockResolvedValue([]),
+  setMealPositions: vi.fn().mockResolvedValue(undefined),
+  placeRow: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../services/AdaptiveTdeeService.js', () => ({
@@ -589,5 +603,135 @@ describe('plannedMealService', () => {
         plannedFoodItemRepository.variantBelongsToFood
       ).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('added planned items keep their place', () => {
+  const mealTypeId = plannedItem.meal_type_id;
+  const otherKey = 'meal:type-1:meal-2:';
+  const secondPlanItem = { ...plannedItem, item_key: otherKey, name: 'Toast' };
+  const oneOff = {
+    ...plannedItem,
+    template_id: null,
+    template_name: '',
+    item_key: '44444444-4444-4444-8444-444444444444',
+    item_type: 'food' as const,
+    meal_id: null,
+    food_id: '55555555-5555-4555-8555-555555555555',
+    variant_id: '66666666-6666-4666-8666-666666666666',
+    name: 'Apple',
+    sort_order: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(plannedMealRepository.getPlannedItemsForDay).mockResolvedValue([
+      secondPlanItem,
+      plannedItem,
+    ]);
+    // A logged food timed late in the day, so the new entry's own time
+    // (now) would sort above it.
+    vi.mocked(getLoggedMealRows).mockResolvedValue([
+      {
+        kind: 'foodEntry',
+        id: 'logged-1',
+        sort_order: null,
+        entry_time: '23:30:00',
+        created_at: '2026-10-21T08:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('stores the meal order with the new meal where the plan item was', async () => {
+    vi.mocked(createFoodEntriesFromTemplate).mockResolvedValue({
+      foodEntryIds: ['food-1', 'food-2'],
+      foodEntryMealIds: ['meal-entry-1'],
+    });
+    vi.mocked(plannedFoodItemRepository.getOpenItemsForDay).mockResolvedValue(
+      []
+    );
+
+    await plannedMealService.addPlannedMeal(userId, {
+      ...body,
+      entry_time: '07:15',
+    });
+
+    // Logged rows stay first; the meal's foods are inside it, not rows.
+    expect(setMealPositions).toHaveBeenCalledWith(
+      userId,
+      userId,
+      day,
+      mealTypeId,
+      [
+        { kind: 'foodEntry', id: 'logged-1', sort_order: 0 },
+        { kind: 'foodEntryMeal', id: 'meal-entry-1', sort_order: 1 },
+      ]
+    );
+    expect(placeRow).not.toHaveBeenCalled();
+  });
+
+  it('places a one-off food and keeps the one-off on that place for undo', async () => {
+    vi.mocked(plannedMealRepository.getPlannedItemsForDay).mockResolvedValue(
+      []
+    );
+    vi.mocked(plannedFoodItemRepository.getOpenItemsForDay).mockResolvedValue([
+      oneOff,
+    ]);
+    vi.mocked(plannedFoodItemRepository.getById).mockResolvedValue({
+      id: oneOff.item_key,
+      plan_date: day,
+      meal_type_id: mealTypeId,
+      food_id: oneOff.food_id,
+      variant_id: oneOff.variant_id,
+      meal_id: null,
+      quantity: 1,
+      unit: 'piece',
+      status: 'planned' as const,
+      food_entry_id: null,
+      food_entry_meal_id: null,
+      sort_order: null,
+      entry_time: null,
+      source_template_id: null,
+    });
+    vi.mocked(createFoodEntry).mockResolvedValue({ id: 'entry-1' });
+
+    await plannedMealService.addPlannedMeal(userId, {
+      template_id: null,
+      date: day,
+      item_key: oneOff.item_key,
+    });
+
+    expect(setMealPositions).toHaveBeenCalledWith(
+      userId,
+      userId,
+      day,
+      mealTypeId,
+      [
+        { kind: 'foodEntry', id: 'logged-1', sort_order: 0 },
+        { kind: 'foodEntry', id: 'entry-1', sort_order: 1 },
+      ]
+    );
+    expect(placeRow).toHaveBeenCalledWith(
+      userId,
+      'plannedItem',
+      oneOff.item_key,
+      1
+    );
+  });
+
+  it('still adds when the order cannot be stored', async () => {
+    vi.mocked(createFoodEntriesFromTemplate).mockResolvedValue({
+      foodEntryIds: ['food-1'],
+      foodEntryMealIds: [],
+    });
+    vi.mocked(plannedFoodItemRepository.getOpenItemsForDay).mockResolvedValue(
+      []
+    );
+    vi.mocked(setMealPositions).mockRejectedValueOnce(new Error('gone'));
+
+    await expect(
+      plannedMealService.addPlannedMeal(userId, body)
+    ).resolves.toEqual({ food_entry_ids: ['food-1'], food_entry_meal_ids: [] });
+    expect(plannedMealRepository.recordOccurrence).toHaveBeenCalled();
   });
 });

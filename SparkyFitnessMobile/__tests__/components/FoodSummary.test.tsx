@@ -27,6 +27,11 @@ jest.mock('../../src/components/SwipeableFoodRow', () => {
 const mockSetOrder = jest.fn();
 jest.mock('../../src/hooks/usePlannedMeals', () => ({
   useSetMealOrder: () => ({ mutate: mockSetOrder, isPending: false }),
+  usePlannedMealMutations: () => ({
+    addPlannedMealAsync: jest.fn(),
+    skipPlannedMealAsync: jest.fn(),
+    restorePlannedMealAsync: jest.fn(),
+  }),
 }));
 
 jest.mock('../../src/components/PlannedMealRows', () => {
