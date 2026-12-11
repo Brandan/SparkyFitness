@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Animated, {
-  FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -11,6 +9,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
 import {
+  PLANNED_SETTLE_MS,
   sumPlannedNutrition,
   type PlannedRowState,
   type PlannedItemChanges,
@@ -25,7 +24,12 @@ import { usableFoodImages } from '../utils/foodImages';
 import { usePlannedMealMutations } from '../hooks/usePlannedMeals';
 import type { PlannedActions } from '../hooks/usePlannedActions';
 import { useEnergyUnit } from '../hooks/useEnergyUnit';
-import { energyUnitLabel, formatEnergyNumber } from '../utils/energyUnit';
+import {
+  energyUnitLabel,
+  formatEnergyNumber,
+  roundedEnergy,
+} from '../utils/energyUnit';
+import type { FoodVariantDetail } from '../types/foods';
 import { DECIMAL_INPUT_REGEX, parseDecimalInput } from '../utils/numericInput';
 import { formatTimeLabel } from '../utils/entryTimeDisplay';
 import { getMealTypeDisplayLabel } from '../utils/mealNutrition';
@@ -38,6 +42,44 @@ import DateSelectRow from './DateSelectRow';
 
 /** How long the border and buttons take to fade, in ms. */
 const FADE_MS = 200;
+
+/**
+ * Closes its children up to nothing (or opens them back) with the height
+ * animated, so the rows under it move with it instead of jumping.
+ */
+const Collapse: React.FC<{
+  collapsed: boolean;
+  children: React.ReactNode;
+}> = ({ collapsed, children }) => {
+  const natural = useSharedValue(0);
+  const open = useSharedValue(collapsed ? 0 : 1);
+  useEffect(() => {
+    open.value = withTiming(collapsed ? 0 : 1, {
+      duration: PLANNED_SETTLE_MS,
+    });
+  }, [collapsed, open]);
+  const style = useAnimatedStyle(() => ({
+    // Until it has been measured it takes its own height.
+    height: natural.value > 0 ? natural.value * open.value : undefined,
+    opacity: open.value,
+  }));
+  return (
+    <Animated.View
+      style={[{ overflow: 'hidden' }, style]}
+      // Closed, its contents are gone for screen readers too.
+      accessibilityElementsHidden={collapsed}
+      importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
+    >
+      <View
+        onLayout={(event) => {
+          natural.value = event.nativeEvent.layout.height;
+        }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+};
 
 interface PlannedMealRowProps {
   item: PlannedMealItem;
@@ -54,6 +96,140 @@ const formatQuantity = (quantity: number, unit: string) =>
 const formatAmount = (quantity: number) =>
   String(Number.isInteger(quantity) ? quantity : Number(quantity.toFixed(2)));
 
+const formatMacro = (value: number) =>
+  (Number.isFinite(value) ? value : 0).toFixed(1);
+
+/** The figures a planned item would have, and how far each moved. */
+interface EditFigures {
+  calories: number | null;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/**
+ * What the edited amount comes to: the item's own figures scaled, or, for
+ * another serving of the food, that serving's figures.
+ */
+function editedFigures(
+  item: Pick<PlannedMealItem, 'quantity' | 'calories' | 'nutrition'>,
+  quantity: number,
+  variant?: Pick<
+    FoodVariantDetail,
+    'serving_size' | 'calories' | 'protein' | 'carbs' | 'fat'
+  >
+): EditFigures | null {
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+  if (variant) {
+    const size = Number(variant.serving_size);
+    if (!(size > 0)) return null;
+    const factor = quantity / size;
+    return {
+      calories: Number(variant.calories) * factor,
+      protein: Number(variant.protein) * factor,
+      carbs: Number(variant.carbs) * factor,
+      fat: Number(variant.fat) * factor,
+    };
+  }
+  if (!item.nutrition || !(item.quantity > 0)) return null;
+  const factor = quantity / item.quantity;
+  return {
+    calories: typeof item.calories === 'number' ? item.calories * factor : null,
+    protein: item.nutrition.protein * factor,
+    carbs: item.nutrition.carbs * factor,
+    fat: item.nutrition.fat * factor,
+  };
+}
+
+/** "+2.5" or "−1.0"; nothing when it did not move. */
+const ChangeText: React.FC<{ change: number; digits: number }> = ({
+  change,
+  digits,
+}) => {
+  const { t } = useTranslation();
+  const rounded = Number(change.toFixed(digits));
+  if (rounded === 0) return null;
+  // i18n-audit-ignore-next-line hardcoded-ui-text -- plus and minus signs are numeric presentation punctuation.
+  const signed = `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(digits)}`;
+  return (
+    <Text className="text-text-secondary">
+      {' '}
+      {t('plannedMeals.changeInParens', {
+        defaultValue: '({{change}})',
+        change: signed,
+      })}
+    </Text>
+  );
+};
+
+/**
+ * Calories, protein, carbs and fat for the amount being typed, each with how
+ * much it adds or takes away, so the effect of an edit shows before saving.
+ */
+const EditPreview: React.FC<{
+  before: EditFigures;
+  after: EditFigures;
+  colors: { protein: string; carbs: string; fat: string };
+}> = ({ before, after, colors }) => {
+  const { t } = useTranslation();
+  const energyUnit = useEnergyUnit();
+  const macro = (
+    key: 'protein' | 'carbs' | 'fat',
+    label: string,
+    color: string
+  ) => (
+    <Text key={key} className="text-sm">
+      <Text style={{ color }}>{label}</Text>
+      <ChangeText change={after[key] - before[key]} digits={1} />
+    </Text>
+  );
+  return (
+    <View
+      className="flex-row flex-wrap gap-x-3 gap-y-1"
+      accessibilityLiveRegion="polite"
+      testID="planned-edit-preview"
+    >
+      {after.calories !== null && before.calories !== null ? (
+        <Text className="text-sm text-text-primary font-medium">
+          {formatEnergyNumber(after.calories, energyUnit)}{' '}
+          {energyUnitLabel(energyUnit, t)}
+          <ChangeText
+            change={
+              roundedEnergy(after.calories, energyUnit) -
+              roundedEnergy(before.calories, energyUnit)
+            }
+            digits={0}
+          />
+        </Text>
+      ) : null}
+      {macro(
+        'protein',
+        t('plannedMeals.protein', {
+          defaultValue: 'P: {{amount}}g',
+          amount: formatMacro(after.protein),
+        }),
+        colors.protein
+      )}
+      {macro(
+        'carbs',
+        t('plannedMeals.carbs', {
+          defaultValue: 'C: {{amount}}g',
+          amount: formatMacro(after.carbs),
+        }),
+        colors.carbs
+      )}
+      {macro(
+        'fat',
+        t('plannedMeals.fat', {
+          defaultValue: 'F: {{amount}}g',
+          amount: formatMacro(after.fat),
+        }),
+        colors.fat
+      )}
+    </View>
+  );
+};
+
 /**
  * Changes a planned item: amount, serving, meal, day and time. A meal plan's
  * item is changed for this day only (the server makes a one-off copy).
@@ -64,7 +240,8 @@ const PlannedItemEditor: React.FC<{
   disabled: boolean;
   onSave: (changes: PlannedItemChanges) => void;
   onCancel: () => void;
-}> = ({ item, date, disabled, onSave, onCancel }) => {
+  macroColors: { protein: string; carbs: string; fat: string };
+}> = ({ item, date, disabled, onSave, onCancel, macroColors }) => {
   const { t } = useTranslation();
   const { mealTypes } = useMealTypes();
   const { preferences } = usePreferences();
@@ -85,6 +262,12 @@ const PlannedItemEditor: React.FC<{
   const parsed = parseDecimalInput(text);
   const valid = Number.isFinite(parsed) && parsed > 0;
   const servings = isFood ? (variants ?? []) : [];
+  const before = editedFigures(item, item.quantity);
+  const otherServing =
+    variantId && variantId !== item.variant_id
+      ? servings.find((variant) => variant.id === variantId)
+      : undefined;
+  const after = editedFigures(item, valid ? parsed : NaN, otherServing);
 
   const changes = (): PlannedItemChanges => {
     const result: PlannedItemChanges = {};
@@ -155,6 +338,8 @@ const PlannedItemEditor: React.FC<{
               defaultValue: 'Enter an amount above 0.',
             })}
           </Text>
+        ) : before && after ? (
+          <EditPreview before={before} after={after} colors={macroColors} />
         ) : null}
       </View>
 
@@ -275,9 +460,6 @@ const PlannedItemEditor: React.FC<{
   );
 };
 
-const formatMacro = (value: number) =>
-  (Number.isFinite(value) ? value : 0).toFixed(1);
-
 /** Protein, carbs, and fat in the same colors as the meal plan's daily total. */
 const PlannedMacroFigures = ({
   nutrition,
@@ -369,9 +551,9 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
   const getImageSource = useFoodImageSourceContext();
   const openLightbox = useOpenLightbox();
   const [proteinColor, carbsColor, fatColor] = useCSSVariable([
-    '--color-cat-blue',
-    '--color-cat-amber',
-    '--color-cat-purple',
+    '--color-macro-protein',
+    '--color-macro-carbs',
+    '--color-macro-fat',
   ]) as [string, string, string];
   const macroColors = {
     protein: proteinColor,
@@ -415,31 +597,39 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
     ? formatTimeLabel(item.entry_time, preferences?.time_format)
     : null;
 
-  // While an add, skip or undo runs the row stays put: added, the dashed
-  // border and the buttons fade out; skipped, the whole row dims.
+  // While an add, skip or undo runs the row stays put. Added, it shrinks in
+  // place to the size of a logged row (the dashed border, the Planned line,
+  // the macros and the buttons close up), so the entry that replaces it does
+  // not move anything. Skipped, the whole row dims.
   const busy = state !== undefined;
   const faded = state === 'settled';
   const dimmed = state === 'dimmed';
-  const borderOpacity = useSharedValue(faded ? 0 : 1);
+  const settle = useSharedValue(faded ? 1 : 0);
   const rowOpacity = useSharedValue(dimmed ? 0.35 : 1);
   useEffect(() => {
-    borderOpacity.value = withTiming(faded ? 0 : 1, { duration: FADE_MS });
+    settle.value = withTiming(faded ? 1 : 0, { duration: PLANNED_SETTLE_MS });
     rowOpacity.value = withTiming(dimmed ? 0.35 : 1, { duration: FADE_MS });
-  }, [faded, dimmed, borderOpacity, rowOpacity]);
+  }, [faded, dimmed, settle, rowOpacity]);
   const borderStyle = useAnimatedStyle(() => ({
-    opacity: borderOpacity.value,
+    opacity: 1 - settle.value,
   }));
-  const rowStyle = useAnimatedStyle(() => ({ opacity: rowOpacity.value }));
+  // A logged row has no inset and no gap under it.
+  const rowStyle = useAnimatedStyle(() => ({
+    opacity: rowOpacity.value,
+    paddingHorizontal: 10 * (1 - settle.value),
+    paddingVertical: 6 + 2 * (1 - settle.value),
+    marginBottom: 8 * (1 - settle.value),
+  }));
 
   return (
     <Animated.View
-      className="rounded-lg border-2 border-transparent px-2 py-1.5 gap-2 mb-2"
+      className="rounded-lg"
       style={rowStyle}
       accessibilityState={{ busy }}
     >
       <Animated.View
         pointerEvents="none"
-        className="absolute -inset-0.5 rounded-lg border-2 border-dashed border-border-strong"
+        className="absolute inset-0 rounded-lg border-2 border-dashed border-border-strong"
         style={borderStyle}
       />
       <View className="flex-row items-center">
@@ -462,15 +652,17 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
               {formatQuantity(item.quantity, item.unit)}
             </Text>
           </View>
-          <Text className="text-xs font-semibold uppercase text-text-muted">
-            {timeLabel ? `${badge} · ${timeLabel}` : badge}
-          </Text>
-          {item.nutrition ? (
-            <PlannedMacroFigures
-              nutrition={item.nutrition}
-              colors={macroColors}
-            />
-          ) : null}
+          <Collapse collapsed={faded}>
+            <Text className="text-xs font-semibold uppercase text-text-muted">
+              {timeLabel ? `${badge} · ${timeLabel}` : badge}
+            </Text>
+            {item.nutrition ? (
+              <PlannedMacroFigures
+                nutrition={item.nutrition}
+                colors={macroColors}
+              />
+            ) : null}
+          </Collapse>
           {item.foods.length > 0 && (
             <Text className="text-sm text-text-secondary">
               {item.foods
@@ -490,55 +682,56 @@ export const PlannedMealRow: React.FC<PlannedMealRowProps> = ({
         ) : null}
       </View>
       {editing && !busy ? (
-        <PlannedItemEditor
-          item={item}
-          date={date}
-          disabled={isPending}
-          onCancel={() => setEditing(false)}
-          onSave={handleSave}
-        />
-      ) : !faded ? (
-        <Animated.View
-          className="flex-row gap-2"
-          entering={FadeIn.duration(FADE_MS)}
-          exiting={FadeOut.duration(FADE_MS)}
-        >
-          <Button
-            variant="ghost"
-            className="min-h-11 py-3 px-4"
-            disabled={isPending || busy}
-            onPress={() => setEditing(true)}
-            accessibilityLabel={t('plannedMeals.editNamed', {
-              defaultValue: 'Edit {{name}}',
-              name: item.name,
-            })}
-          >
-            {t('plannedMeals.edit', { defaultValue: 'Edit' })}
-          </Button>
-          <Button
-            variant="primary"
-            className="flex-1 py-3"
-            disabled={isPending || busy}
-            onPress={() => actions.add(item)}
-          >
-            {t('plannedMeals.addToDiary', {
-              defaultValue: 'Add to diary',
-            })}
-          </Button>
-          <Button
-            variant="ghost"
-            className="min-h-11 py-3 px-4"
-            disabled={isPending || busy}
-            onPress={() => actions.skip(item)}
-            accessibilityLabel={t('plannedMeals.skipNamed', {
-              defaultValue: 'Skip {{name}} for this day',
-              name: item.name,
-            })}
-          >
-            {t('plannedMeals.skip', { defaultValue: 'Skip' })}
-          </Button>
-        </Animated.View>
-      ) : null}
+        <View className="pt-2">
+          <PlannedItemEditor
+            item={item}
+            date={date}
+            disabled={isPending}
+            onCancel={() => setEditing(false)}
+            onSave={handleSave}
+            macroColors={macroColors}
+          />
+        </View>
+      ) : (
+        <Collapse collapsed={faded}>
+          <View className="flex-row gap-2 pt-2">
+            <Button
+              variant="ghost"
+              className="min-h-11 py-3 px-4"
+              disabled={isPending || busy}
+              onPress={() => setEditing(true)}
+              accessibilityLabel={t('plannedMeals.editNamed', {
+                defaultValue: 'Edit {{name}}',
+                name: item.name,
+              })}
+            >
+              {t('plannedMeals.edit', { defaultValue: 'Edit' })}
+            </Button>
+            <Button
+              variant="primary"
+              className="flex-1 py-3"
+              disabled={isPending || busy}
+              onPress={() => actions.add(item)}
+            >
+              {t('plannedMeals.addToDiary', {
+                defaultValue: 'Add to diary',
+              })}
+            </Button>
+            <Button
+              variant="ghost"
+              className="min-h-11 py-3 px-4"
+              disabled={isPending || busy}
+              onPress={() => actions.skip(item)}
+              accessibilityLabel={t('plannedMeals.skipNamed', {
+                defaultValue: 'Skip {{name}} for this day',
+                name: item.name,
+              })}
+            >
+              {t('plannedMeals.skip', { defaultValue: 'Skip' })}
+            </Button>
+          </View>
+        </Collapse>
+      )}
     </Animated.View>
   );
 };

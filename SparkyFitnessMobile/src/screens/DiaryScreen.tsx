@@ -26,6 +26,9 @@ import {
   ScrollView,
   Text,
   View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import {
@@ -33,6 +36,7 @@ import {
   Gesture,
   GestureDetector,
 } from 'react-native-gesture-handler';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { useActiveWorkoutBarPadding } from '../components/ActiveWorkoutBar';
@@ -49,6 +53,9 @@ import DiaryEntrySelectionBar, {
   createDiaryEntrySelectionHeader,
 } from '../components/DiaryEntrySelectionBar';
 import DiaryCalorieMacroSummary from '../components/DiaryCalorieMacroSummary';
+import DiaryMiniSummary from '../components/DiaryMiniSummary';
+import BelowNativeHeader from '../components/BelowNativeHeader';
+import { useAppPreferencesStore } from '../stores/appPreferencesStore';
 import EmptyDayIllustration from '../components/EmptyDayIllustration';
 import ExerciseSummary from '../components/ExerciseSummary';
 import FoodSummary from '../components/FoodSummary';
@@ -170,6 +177,57 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
   const goToToday = useDiaryDateStore((s) => s.goToToday);
   const syncTodayRollover = useDiaryDateStore((s) => s.syncTodayRollover);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
+
+  // Once the full summary has scrolled under the header, a compact copy of
+  // it stays pinned at the top. Only a change of side re-renders the screen.
+  const diarySummaryVisible = useAppPreferencesStore(
+    (s) => s.diarySummaryVisible
+  );
+  const summaryLayoutRef = useRef<{ top: number; bottom: number } | null>(null);
+  const headerHeightRef = useRef(0);
+  const scrollOffsetRef = useRef(0);
+  const miniSummaryShownRef = useRef(false);
+  const [miniSummaryShown, setMiniSummaryShown] = useState(false);
+  const updateMiniSummary = useCallback(() => {
+    const layout = summaryLayoutRef.current;
+    const shown =
+      layout !== null &&
+      layout.bottom > layout.top &&
+      scrollOffsetRef.current + headerHeightRef.current > layout.bottom;
+    if (shown !== miniSummaryShownRef.current) {
+      miniSummaryShownRef.current = shown;
+      setMiniSummaryShown(shown);
+    }
+  }, []);
+  const handleHeaderHeight = useCallback(
+    (height: number) => {
+      headerHeightRef.current = height;
+      updateMiniSummary();
+    },
+    [updateMiniSummary]
+  );
+  const handleDiaryScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+      updateMiniSummary();
+    },
+    [updateMiniSummary]
+  );
+  const handleSummaryLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      summaryLayoutRef.current = { top: y, bottom: y + height };
+      updateMiniSummary();
+    },
+    [updateMiniSummary]
+  );
+  const scrollToSummary = useCallback(() => {
+    const top = summaryLayoutRef.current?.top ?? 0;
+    scrollViewRef.current?.scrollTo({
+      y: Math.max(0, top - 8) - headerHeightRef.current,
+      animated: true,
+    });
+  }, []);
   const calendarRef = useRef<CalendarSheetRef>(null);
   const servingSheetRef = useRef<ServingAdjustSheetRef>(null);
   const copyEntrySheetRef = useRef<CopyFoodEntrySheetRef>(null);
@@ -936,134 +994,172 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
       return null;
     }
 
-    return (
-      <ScrollView
-        ref={scrollViewRef}
-        className="flex-1 bg-background"
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          // Beside a vertical bar the gap under the large title is 12 pt, the
-          // same as Dashboard, Library and Settings.
-          paddingTop: usesNativeTabs && verticalBar ? 12 : 8,
-          paddingBottom: 80 + activeWorkoutBarPadding,
-        }}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior={usesNativeTabs ? 'automatic' : 'never'}
-        automaticallyAdjustsScrollIndicatorInsets={usesNativeTabs}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            tintColor={accentColor}
-          />
-        }
-      >
-        {(summary.foodEntries.length > 0 ||
-          hasSupplementNutrition(summary.supplementTotals) ||
-          summary.exerciseEntries.length > 0 ||
-          plannedMeals.length > 0 ||
-          summary.calorieGoal > 0) && (
-          <DiaryCalorieMacroSummary
+    const miniSummary =
+      miniSummaryShown && diarySummaryVisible ? (
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          exiting={FadeOut.duration(150)}
+        >
+          <DiaryMiniSummary
             summary={summary}
             planned={plannedTotals}
             showNetCarbs={preferences?.show_net_carbs === true}
-            customNutrientKeys={customNutrientKeys}
-            customNutrients={customNutrients}
+            onPress={scrollToSummary}
           />
-        )}
-        {isDayEmpty && mealTypes.length > 0 ? (
-          renderFoodSection(summary.foodEntries)
-        ) : isDayEmpty ? (
-          <>
-            <EmptyDayIllustration />
-            <Button
-              variant="primary"
-              className="px-6 mt-4 self-center"
-              onPress={() =>
-                navigation.navigate('FoodSearch', { date: selectedDate })
-              }
-            >
-              {t('diary.addFood', { defaultValue: 'Add Food' })}
-            </Button>
-          </>
-        ) : (
-          <>
-            <WakeUpCard
-              entry={wakeUp}
-              day={selectedDate}
-              navigation={navigation}
-            />
-            {renderFoodSection(summary.foodEntries)}
-            <ExerciseSummary
-              exerciseEntries={mergeWaitingWorkouts(
-                summary.exerciseEntries,
-                offlineDay.waiting,
-                offlineDay.deleted
-              )}
-              waitingSessionIds={waitingSessionIds}
-              entryDate={selectedDate}
-              getImageSource={getImageSource}
-              weightUnit={weightUnit}
-              distanceUnit={distanceUnit}
-              onAddExercise={() =>
-                addSheetRef.current?.present({ initialMenu: 'exercise' })
-              }
-              programBanner={
-                <>
-                  <RunEffortPrompt
-                    date={selectedDate}
-                    today={toLocalDateString(new Date())}
-                  />
-                  <ProgramRetestPrompt
-                    date={selectedDate}
-                    today={toLocalDateString(new Date())}
-                    onRetest={() => navigation.navigate('FitnessTest')}
-                  />
-                  <RunProgramBanner
-                    date={selectedDate}
-                    exerciseEntries={summary.exerciseEntries}
-                    onStart={() =>
-                      navigation.navigate('RecordActivity', {
-                        programWorkout: true,
-                      })
-                    }
-                  />
-                </>
-              }
-              onPressPlanAssignment={handleStartPlanAssignment}
-              onPressWorkout={openWorkout}
-            />
-            <NapsCard naps={naps} day={selectedDate} navigation={navigation} />
-            <BedTimeCard
-              entry={bedTime}
-              day={selectedDate}
-              navigation={navigation}
-            />
-            <MeasurementsSummary
-              measurements={measurements}
-              customMeasurements={manualCustomMeasurements}
-              weightMode={weightMode}
-              bodyUnit={bodyUnit}
-              heightMode={heightMode}
-              onPress={() =>
-                navigation.navigate('MeasurementsAdd', { date: selectedDate })
-              }
-            />
+        </Animated.View>
+      ) : null;
 
-            {/* Below the measurements: both are the same check-in, keyed on
-                (user_id, entry_date) server-side. */}
-            <CheckInPhotosSummary
-              date={selectedDate}
-              photos={dayPhotos}
-              onPress={() =>
-                navigation.navigate('ProgressPhotos', { date: selectedDate })
-              }
+    return (
+      <View className="flex-1">
+        <ScrollView
+          onScroll={handleDiaryScroll}
+          ref={scrollViewRef}
+          className="flex-1 bg-background"
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            // Beside a vertical bar the gap under the large title is 12 pt, the
+            // same as Dashboard, Library and Settings.
+            paddingTop: usesNativeTabs && verticalBar ? 12 : 8,
+            paddingBottom: 80 + activeWorkoutBarPadding,
+          }}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          contentInsetAdjustmentBehavior={
+            usesNativeTabs ? 'automatic' : 'never'
+          }
+          automaticallyAdjustsScrollIndicatorInsets={usesNativeTabs}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={accentColor}
             />
-          </>
+          }
+        >
+          {(summary.foodEntries.length > 0 ||
+            hasSupplementNutrition(summary.supplementTotals) ||
+            summary.exerciseEntries.length > 0 ||
+            plannedMeals.length > 0 ||
+            summary.calorieGoal > 0) && (
+            <View onLayout={handleSummaryLayout}>
+              <DiaryCalorieMacroSummary
+                summary={summary}
+                planned={plannedTotals}
+                showNetCarbs={preferences?.show_net_carbs === true}
+                customNutrientKeys={customNutrientKeys}
+                customNutrients={customNutrients}
+              />
+            </View>
+          )}
+          {isDayEmpty && mealTypes.length > 0 ? (
+            renderFoodSection(summary.foodEntries)
+          ) : isDayEmpty ? (
+            <>
+              <EmptyDayIllustration />
+              <Button
+                variant="primary"
+                className="px-6 mt-4 self-center"
+                onPress={() =>
+                  navigation.navigate('FoodSearch', { date: selectedDate })
+                }
+              >
+                {t('diary.addFood', { defaultValue: 'Add Food' })}
+              </Button>
+            </>
+          ) : (
+            <>
+              <WakeUpCard
+                entry={wakeUp}
+                day={selectedDate}
+                navigation={navigation}
+              />
+              {renderFoodSection(summary.foodEntries)}
+              <ExerciseSummary
+                exerciseEntries={mergeWaitingWorkouts(
+                  summary.exerciseEntries,
+                  offlineDay.waiting,
+                  offlineDay.deleted
+                )}
+                waitingSessionIds={waitingSessionIds}
+                entryDate={selectedDate}
+                getImageSource={getImageSource}
+                weightUnit={weightUnit}
+                distanceUnit={distanceUnit}
+                onAddExercise={() =>
+                  addSheetRef.current?.present({ initialMenu: 'exercise' })
+                }
+                programBanner={
+                  <>
+                    <RunEffortPrompt
+                      date={selectedDate}
+                      today={toLocalDateString(new Date())}
+                    />
+                    <ProgramRetestPrompt
+                      date={selectedDate}
+                      today={toLocalDateString(new Date())}
+                      onRetest={() => navigation.navigate('FitnessTest')}
+                    />
+                    <RunProgramBanner
+                      date={selectedDate}
+                      exerciseEntries={summary.exerciseEntries}
+                      onStart={() =>
+                        navigation.navigate('RecordActivity', {
+                          programWorkout: true,
+                        })
+                      }
+                    />
+                  </>
+                }
+                onPressPlanAssignment={handleStartPlanAssignment}
+                onPressWorkout={openWorkout}
+              />
+              <NapsCard
+                naps={naps}
+                day={selectedDate}
+                navigation={navigation}
+              />
+              <BedTimeCard
+                entry={bedTime}
+                day={selectedDate}
+                navigation={navigation}
+              />
+              <MeasurementsSummary
+                measurements={measurements}
+                customMeasurements={manualCustomMeasurements}
+                weightMode={weightMode}
+                bodyUnit={bodyUnit}
+                heightMode={heightMode}
+                onPress={() =>
+                  navigation.navigate('MeasurementsAdd', { date: selectedDate })
+                }
+              />
+
+              {/* Below the measurements: both are the same check-in, keyed on
+                (user_id, entry_date) server-side. */}
+              <CheckInPhotosSummary
+                date={selectedDate}
+                photos={dayPhotos}
+                onPress={() =>
+                  navigation.navigate('ProgressPhotos', { date: selectedDate })
+                }
+              />
+            </>
+          )}
+        </ScrollView>
+        {usesNativeTabs ? (
+          <BelowNativeHeader onHeaderHeight={handleHeaderHeight}>
+            {miniSummary}
+          </BelowNativeHeader>
+        ) : (
+          <View
+            pointerEvents="box-none"
+            style={{ position: 'absolute', top: 0, left: 0, right: 0 }}
+          >
+            {miniSummary}
+          </View>
         )}
-      </ScrollView>
+      </View>
     );
   };
 

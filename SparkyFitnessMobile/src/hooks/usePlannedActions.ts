@@ -6,6 +6,7 @@ import {
   isPlannedTransitionFinished,
   PLANNED_COLLAPSE_MS,
   PLANNED_ENTER_MS,
+  PLANNED_SETTLE_MS,
   plannedAddedRowIds,
   plannedRowKey,
   type AddedPlannedMeal,
@@ -106,6 +107,15 @@ export function usePlannedActions<E extends { id: string }>({
     []
   );
 
+  // Where an item sits in the meal now, so a held copy keeps its place.
+  const positionOf = (item: PlannedMealItem) => {
+    const key = plannedRowKey(item);
+    const index = plannedItems.findIndex(
+      (candidate) => plannedRowKey(candidate) === key
+    );
+    return index >= 0 ? index : transitions.get(key)?.position;
+  };
+
   // Only this day's transitions apply; another day's never touch its rows.
   const today = useMemo(() => {
     const map = new Map<string, PlannedTransition>();
@@ -153,8 +163,8 @@ export function usePlannedActions<E extends { id: string }>({
   }, [opening, today, later]);
 
   const shown = useMemo(
-    () => applyPlannedTransitions(entries, plannedItems, today),
-    [entries, plannedItems, today]
+    () => applyPlannedTransitions(entries, plannedItems, today, now),
+    [entries, plannedItems, today, now]
   );
 
   const undoError = () =>
@@ -178,10 +188,11 @@ export function usePlannedActions<E extends { id: string }>({
   ) => {
     for (const { item, added } of done) {
       const key = plannedRowKey(item);
-      update(key, () => ({
+      update(key, (current) => ({
         kind: 'unadding',
         item,
         date,
+        position: current?.position,
         rowIds: plannedAddedRowIds(added),
       }));
       restorePlannedMealAsync({
@@ -199,7 +210,15 @@ export function usePlannedActions<E extends { id: string }>({
   /** Adds one item; the row is held faded until its entry takes its place. */
   const addOne = async (item: PlannedMealItem) => {
     const key = plannedRowKey(item);
-    update(key, () => ({ kind: 'adding', item, date, rowIds: null }));
+    const position = positionOf(item);
+    update(key, (current) =>
+      current?.kind === 'adding'
+        ? current
+        : { kind: 'adding', item, date, position, rowIds: null }
+    );
+    // The row shrinks first; its entry takes over once that is done.
+    const heldUntil = Date.now() + PLANNED_SETTLE_MS;
+    later(() => setNow(Date.now()), PLANNED_SETTLE_MS);
     setAdding((count) => count + 1);
     try {
       const added = await addPlannedMealAsync({
@@ -208,7 +227,7 @@ export function usePlannedActions<E extends { id: string }>({
       });
       update(key, (current) =>
         current?.kind === 'adding'
-          ? { ...current, rowIds: plannedAddedRowIds(added) }
+          ? { ...current, rowIds: plannedAddedRowIds(added), heldUntil }
           : (current ?? null)
       );
       return added;
@@ -238,14 +257,16 @@ export function usePlannedActions<E extends { id: string }>({
 
   const addAll = async (items: PlannedMealItem[]) => {
     // Every row fades at once; the adds run one after another.
-    items.forEach((item) =>
+    items.forEach((item) => {
+      const position = positionOf(item);
       update(plannedRowKey(item), () => ({
         kind: 'adding',
         item,
         date,
+        position,
         rowIds: null,
-      }))
-    );
+      }));
+    });
     const done: { item: PlannedMealItem; added: AddedPlannedMeal }[] = [];
     let failed: PlannedMealItem | null = null;
     for (const item of items) {
@@ -291,7 +312,14 @@ export function usePlannedActions<E extends { id: string }>({
 
   const skip = (item: PlannedMealItem) => {
     const key = plannedRowKey(item);
-    update(key, () => ({ kind: 'skipping', item, date, confirmed: false }));
+    const position = positionOf(item);
+    update(key, () => ({
+      kind: 'skipping',
+      item,
+      date,
+      position,
+      confirmed: false,
+    }));
     skipPlannedMealAsync(targetOf(item, date)).then(
       () => {
         update(key, (current) =>
@@ -303,7 +331,7 @@ export function usePlannedActions<E extends { id: string }>({
           () =>
             update(key, (current) =>
               current?.kind === 'skipping' && current.confirmed
-                ? { kind: 'collapsed', item, date }
+                ? { kind: 'collapsed', item, date, position: current.position }
                 : (current ?? null)
             ),
           PLANNED_COLLAPSE_MS
@@ -320,6 +348,7 @@ export function usePlannedActions<E extends { id: string }>({
               kind: 'back',
               item,
               date,
+              position: current?.position,
               animate: !(current?.kind === 'skipping' && !current.confirmed),
               startedAt: Date.now(),
             }));

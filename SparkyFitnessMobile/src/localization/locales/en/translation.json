@@ -3665,6 +3665,15 @@
     "hideExtra": "Hide extra nutrients ▴",
     "showMore": "Show more nutrients ▾"
   },
+  "diaryMiniSummary": {
+    "label": "Day summary",
+    "hint": "Scrolls back to the full summary",
+    "planned": "+{{amount}} planned",
+    "grams": "{{amount}}g",
+    "protein": "P",
+    "carbs": "C",
+    "fat": "F"
+  },
   "diarySummary": {
     "remaining": "remaining",
     "over": "over",
@@ -12665,6 +12674,7 @@
     "changeAmountTitle": "Change {{name}}",
     "amount": "Amount ({{unit}})",
     "amountInvalid": "Enter an amount above 0.",
+    "changeInParens": "({{change}})",
     "save": "Save",
     "cancel": "Cancel",
     "updateError": "Could not change the planned food.",

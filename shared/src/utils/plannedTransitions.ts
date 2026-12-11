@@ -8,6 +8,12 @@ import { plannedItemOrderRow } from './mealRowOrder.ts';
 /** How long a skipped planned row takes to close up, in ms. */
 export const PLANNED_COLLAPSE_MS = 450;
 
+/**
+ * How long an added planned row takes to shrink to a logged row's size. Its
+ * entry replaces it only after that, so the swap never lands mid-animation.
+ */
+export const PLANNED_SETTLE_MS = 300;
+
 /** An undone skip opens back up for this long before it counts as settled. */
 export const PLANNED_ENTER_MS = 500;
 
@@ -28,8 +34,26 @@ export type PlannedRowState =
  * planned list have both caught up, so the two refreshes never show it twice,
  * leave a gap, or move it.
  */
-export type PlannedTransition = { item: PlannedMealItem; date: string } & (
-  | { kind: 'adding'; rowIds: string[] | null }
+export type PlannedTransition = {
+  item: PlannedMealItem;
+  date: string;
+  /**
+   * Where the item sat in the meal's planned list when the person acted on
+   * it. A held copy goes back there, so it does not drop to the end of the
+   * meal (unplaced plan items sort by list order) when the server's planned
+   * list no longer has it.
+   */
+  position?: number;
+} & (
+  | {
+      kind: 'adding';
+      rowIds: string[] | null;
+      /**
+       * Optional: keep the planned row (and hide its entry) until this time,
+       * in ms, so the row can finish shrinking first.
+       */
+      heldUntil?: number;
+    }
   | { kind: 'skipping'; confirmed: boolean }
   | { kind: 'collapsed' }
   | { kind: 'unadding'; rowIds: string[] }
@@ -55,7 +79,9 @@ export const plannedAddedRowIds = (added: AddedPlannedMeal): string[] =>
 export function applyPlannedTransitions<E extends { id: string }>(
   entries: E[],
   plannedItems: PlannedMealItem[],
-  transitions: Map<string, PlannedTransition>
+  transitions: Map<string, PlannedTransition>,
+  /** The current time, in ms; only `heldUntil` reads it. */
+  now: number = Number.POSITIVE_INFINITY
 ): {
   entries: E[];
   plannedItems: PlannedMealItem[];
@@ -65,10 +91,10 @@ export function applyPlannedTransitions<E extends { id: string }>(
   const hiddenEntryIds = new Set<string>();
   const states = new Map<string, PlannedRowState>();
   let items = plannedItems;
-  const show = (key: string, item: PlannedMealItem) => {
-    if (!items.some((candidate) => plannedRowKey(candidate) === key)) {
-      items = [...items, item];
-    }
+  const show = (key: string, transition: PlannedTransition) => {
+    if (items.some((candidate) => plannedRowKey(candidate) === key)) return;
+    const at = Math.min(transition.position ?? items.length, items.length);
+    items = [...items.slice(0, at), transition.item, ...items.slice(at)];
   };
   const hide = (key: string) => {
     items = items.filter((candidate) => plannedRowKey(candidate) !== key);
@@ -76,16 +102,21 @@ export function applyPlannedTransitions<E extends { id: string }>(
   for (const [key, transition] of transitions) {
     switch (transition.kind) {
       case 'adding':
-        if (transition.rowIds?.some((id) => entryIds.has(id))) {
+        if (
+          transition.rowIds?.some((id) => entryIds.has(id)) &&
+          now >= (transition.heldUntil ?? 0)
+        ) {
           // The entry is here and takes the item's place.
           hide(key);
         } else {
-          show(key, transition.item);
+          // Still shrinking: the entry waits so the two never show at once.
+          transition.rowIds?.forEach((id) => hiddenEntryIds.add(id));
+          show(key, transition);
           states.set(key, 'settled');
         }
         break;
       case 'skipping':
-        show(key, transition.item);
+        show(key, transition);
         states.set(key, transition.confirmed ? 'collapsing' : 'dimmed');
         break;
       case 'collapsed':
@@ -93,11 +124,11 @@ export function applyPlannedTransitions<E extends { id: string }>(
         break;
       case 'unadding':
         transition.rowIds.forEach((id) => hiddenEntryIds.add(id));
-        show(key, transition.item);
+        show(key, transition);
         states.set(key, 'unsettling');
         break;
       case 'back':
-        show(key, transition.item);
+        show(key, transition);
         if (transition.animate) states.set(key, 'entering');
         break;
     }
@@ -124,6 +155,7 @@ export function isPlannedTransitionFinished(
       return (
         transition.rowIds !== null &&
         !serverHasItem &&
+        now >= (transition.heldUntil ?? 0) &&
         transition.rowIds.every((id) => entryIds.has(id))
       );
     case 'skipping':

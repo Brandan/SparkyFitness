@@ -59,6 +59,52 @@ describe('applyPlannedTransitions', () => {
     expect(shown.plannedItems).toEqual([item]);
   });
 
+  it('puts a held item back where it was, not at the end of the meal', () => {
+    const before = { ...item, item_key: 'food:type:granola:', name: 'Granola' };
+    const after = { ...item, item_key: 'food:type:berries:', name: 'Berries' };
+    const shown = run([logged], [before, after], {
+      kind: 'adding',
+      item,
+      date: day,
+      rowIds: ['yogurt-entry'],
+      position: 1,
+    });
+    expect(shown.plannedItems).toEqual([before, item, after]);
+  });
+
+  it('keeps the shrinking row and hides its entry until heldUntil', () => {
+    const transition: PlannedTransition = {
+      kind: 'adding',
+      item,
+      date: day,
+      rowIds: ['yogurt-entry'],
+      heldUntil: 1000,
+    };
+    const map = new Map([[key, transition]]);
+    const early = applyPlannedTransitions([logged, added], [], map, 999);
+    expect(early.plannedItems).toEqual([item]);
+    expect(early.entries).toEqual([logged]);
+    expect(
+      isPlannedTransitionFinished(
+        transition,
+        false,
+        new Set(['yogurt-entry']),
+        999
+      )
+    ).toBe(false);
+    const late = applyPlannedTransitions([logged, added], [], map, 1000);
+    expect(late.plannedItems).toEqual([]);
+    expect(late.entries).toEqual([logged, added]);
+    expect(
+      isPlannedTransitionFinished(
+        transition,
+        false,
+        new Set(['yogurt-entry']),
+        1000
+      )
+    ).toBe(true);
+  });
+
   it('shows the entry instead once it arrives, never both', () => {
     const shown = run([logged, added], [item], {
       kind: 'adding',

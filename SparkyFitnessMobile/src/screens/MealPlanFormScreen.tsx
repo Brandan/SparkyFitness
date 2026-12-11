@@ -86,9 +86,9 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
     useCSSVariable([
       '--color-icon-danger',
       '--color-cat-orange',
-      '--color-cat-blue',
-      '--color-cat-amber',
-      '--color-cat-purple',
+      '--color-macro-protein',
+      '--color-macro-carbs',
+      '--color-macro-fat',
     ]) as [string, string, string, string, string];
   const template = route.params?.template;
   const initialMeal = route.params?.initialMeal;
