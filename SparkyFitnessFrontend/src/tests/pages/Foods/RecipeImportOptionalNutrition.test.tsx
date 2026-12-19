@@ -193,11 +193,11 @@ it.each([null, undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, 0])(
         screen.getByRole('button', { name: 'Choose food for Rice' })
       );
       fireEvent.click(screen.getByText('Choose dry rice'));
-      await screen.findByLabelText('Quantity');
+      await screen.findByLabelText('Amount');
       fireEvent.click(screen.getByRole('combobox'));
       fireEvent.click(await screen.findByRole('option', { name: /^kg$/ }));
       await waitFor(() =>
-        expect(screen.getByLabelText('Quantity')).toHaveValue('0.6')
+        expect(screen.getByLabelText('Amount')).toHaveValue('0.6')
       );
       fireEvent.click(screen.getByRole('button', { name: 'Update Food' }));
       await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));

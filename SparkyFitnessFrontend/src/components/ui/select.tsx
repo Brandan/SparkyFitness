@@ -114,8 +114,11 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item> & {
+    /** Muted text shown in the list only, never in the closed trigger. */
+    hint?: React.ReactNode;
+  }
+>(({ className, children, hint, ...props }, ref) => (
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
@@ -135,6 +138,9 @@ const SelectItem = React.forwardRef<
           (unlike a bare text node) survives browser page translation. */}
       <span>{children}</span>
     </SelectPrimitive.ItemText>
+    {hint ? (
+      <span className="ml-2 text-xs text-muted-foreground">{hint}</span>
+    ) : null}
   </SelectPrimitive.Item>
 ));
 SelectItem.displayName = SelectPrimitive.Item.displayName;

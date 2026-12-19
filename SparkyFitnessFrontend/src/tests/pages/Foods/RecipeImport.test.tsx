@@ -477,7 +477,7 @@ it('preserves a kg ingredient amount through manual selection in the real unit s
   fireEvent.click(screen.getByRole('button', { name: 'Choose food for Rice' }));
   fireEvent.click(screen.getByText('Choose dry rice'));
   const quantity = await screen.findByLabelText(
-    'Quantity',
+    'Amount',
     {},
     { timeout: 10000 }
   );
@@ -517,7 +517,7 @@ it('requires an explicit mass amount for a volume ingredient in the real unit se
   fireEvent.click(screen.getByRole('button', { name: 'Choose food for Rice' }));
   fireEvent.click(screen.getByText('Choose dry rice'));
   const quantity = await screen.findByLabelText(
-    'Quantity',
+    'Amount',
     {},
     { timeout: 10000 }
   );
