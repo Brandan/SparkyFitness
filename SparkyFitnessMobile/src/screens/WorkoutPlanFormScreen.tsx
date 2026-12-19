@@ -11,6 +11,7 @@ import CalendarSheet, {
 import { FooterSaveBar } from '../components/FormScreenChrome';
 import FormInput from '../components/FormInput';
 import Icon from '../components/Icon';
+import PlanDateField from '../components/PlanDateField';
 import SegmentedControl from '../components/SegmentedControl';
 import StatusView from '../components/StatusView';
 import Button from '../components/ui/Button';
@@ -30,7 +31,7 @@ import type {
   WorkoutPlanScheduleType,
   WorkoutPlanValidationErrors,
 } from '../types/workoutPlans';
-import { formatDateLabel, toLocalDateString } from '../utils/dateUtils';
+import { toLocalDateString } from '../utils/dateUtils';
 import { parseDecimalInput } from '../utils/numericInput';
 import { storedWeightInUnit, weightToKg } from '../utils/unitConversions';
 import { useSelectedExercise } from '../hooks/useSelectedExercise';
@@ -62,7 +63,7 @@ const WorkoutPlanFormScreen: React.FC<WorkoutPlanFormScreenProps> = ({
   navigation,
   route,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const usesNativeHeader = useNativeIOSHeadersActive();
   const [dangerColor, accentColor] = useCSSVariable([
     '--color-icon-danger',
@@ -70,7 +71,6 @@ const WorkoutPlanFormScreen: React.FC<WorkoutPlanFormScreenProps> = ({
   ]) as [string, string];
   const template = route.params?.template;
   const today = useMemo(() => toLocalDateString(new Date()), []);
-  const dateLocale = i18n.language.startsWith('pl') ? 'pl-PL' : 'en-US';
   const {
     presets,
     isLoading: isPresetsLoading,
@@ -703,42 +703,18 @@ const WorkoutPlanFormScreen: React.FC<WorkoutPlanFormScreenProps> = ({
     />
   );
 
-  const dateRow = (field: DateField, label: string, optional: boolean) => {
-    const value = draft[field];
-    return (
-      <View className="mt-4">
-        <Text className="text-sm font-medium text-text-secondary mb-2">
-          {label}
-        </Text>
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            onPress={() => openDatePicker(field)}
-            className="flex-1 min-h-11 px-3 py-2.5 rounded-lg border border-border-subtle bg-raised justify-center"
-          >
-            <Text className="text-base text-text-primary">
-              {value
-                ? formatDateLabel(value, t, dateLocale)
-                : t('workoutPlans.noEndDate', { defaultValue: 'No end date' })}
-            </Text>
-          </Pressable>
-          {optional && value ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('workoutPlans.clearEndDate', {
-                defaultValue: 'Clear end date',
-              })}
-              hitSlop={8}
-              onPress={() => updateDraft(field, '')}
-            >
-              <Icon name="close" size={20} color={accentColor} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-    );
-  };
+  const dateRow = (field: DateField, label: string, optional: boolean) => (
+    <PlanDateField
+      label={label}
+      value={draft[field]}
+      emptyText={t('workoutPlans.noEndDate', { defaultValue: 'No end date' })}
+      onPress={() => openDatePicker(field)}
+      onClear={optional ? () => updateDraft(field, '') : undefined}
+      clearLabel={t('workoutPlans.clearEndDate', {
+        defaultValue: 'Clear end date',
+      })}
+    />
+  );
 
   const weeklyAssignments = draft.assignments.filter(
     (assignment) => assignment.day_of_week === selectedDay

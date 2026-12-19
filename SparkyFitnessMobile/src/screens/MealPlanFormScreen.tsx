@@ -5,9 +5,13 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
+import CalendarSheet, {
+  type CalendarSheetRef,
+} from '../components/CalendarSheet';
 import { FooterSaveBar } from '../components/FormScreenChrome';
 import FormInput from '../components/FormInput';
 import Icon from '../components/Icon';
+import PlanDateField from '../components/PlanDateField';
 import StatusView from '../components/StatusView';
 import Button from '../components/ui/Button';
 import CopyDaySheet, { type CopyDaySheetRef } from '../components/CopyDaySheet';
@@ -48,6 +52,7 @@ import {
 } from '@workspace/shared';
 
 type MealPlanFormScreenProps = RootStackScreenProps<'MealPlanForm'>;
+type DateField = 'startDate' | 'endDate';
 
 interface NutritionStatProps {
   accessibilityLabel: string;
@@ -124,6 +129,8 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
   });
   const [selectedDay, setSelectedDay] = useState(initialDay);
   const copyDaySheetRef = useRef<CopyDaySheetRef>(null);
+  const calendarRef = useRef<CalendarSheetRef>(null);
+  const [dateField, setDateField] = useState<DateField>('startDate');
   const [appliedInitialMealId, setAppliedInitialMealId] = useState<
     string | null
   >(() =>
@@ -251,13 +258,9 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
       setDraft((current) => ({ ...current, [key]: value }));
       setErrors((current) => ({
         ...current,
-        [key === 'planName'
-          ? 'planName'
-          : key === 'startDate'
-            ? 'startDate'
-            : key === 'endDate'
-              ? 'endDate'
-              : 'assignments']: undefined,
+        ...(key === 'startDate' || key === 'endDate'
+          ? { startDate: undefined, endDate: undefined }
+          : { [key === 'planName' ? 'planName' : 'assignments']: undefined }),
       }));
     },
     []
@@ -300,14 +303,23 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
     [navigation, selectedDay]
   );
 
+  const openDatePicker = useCallback((field: DateField) => {
+    setDateField(field);
+    calendarRef.current?.present();
+  }, []);
+
   const save = useCallback(async () => {
     const nextErrors = validateMealPlanDraft(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     try {
       const currentClientDate = toLocalDateString(new Date());
+      // A new plan left on the default start begins on the day it is saved,
+      // even if midnight passed while the form was open.
       const payload = buildMealPlanPayload(
-        template ? draft : { ...draft, startDate: currentClientDate }
+        !template && draft.startDate === initialDate
+          ? { ...draft, startDate: currentClientDate }
+          : draft
       );
       if (template) await updateMealPlanAsync(payload, currentClientDate);
       else await createMealPlanAsync(payload, currentClientDate);
@@ -334,6 +346,7 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
   }, [
     createMealPlanAsync,
     draft,
+    initialDate,
     navigation,
     t,
     template,
@@ -599,6 +612,30 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
           onChangeText={(value) => updateDraft('description', value)}
           style={{ minHeight: 84, textAlignVertical: 'top' }}
         />
+
+        <PlanDateField
+          label={t('mealPlans.startDate', { defaultValue: 'Start date' })}
+          value={draft.startDate}
+          emptyText={t('mealPlans.startDate', { defaultValue: 'Start date' })}
+          onPress={() => openDatePicker('startDate')}
+        />
+        <PlanDateField
+          label={t('mealPlans.endDate', { defaultValue: 'End date' })}
+          value={draft.endDate}
+          emptyText={t('mealPlans.noEndDate', { defaultValue: 'No end date' })}
+          onPress={() => openDatePicker('endDate')}
+          onClear={() => updateDraft('endDate', '')}
+          clearLabel={t('mealPlans.clearEndDate', {
+            defaultValue: 'Clear end date',
+          })}
+        />
+        {errors.endDate ? (
+          <Text className="text-sm text-icon-danger mt-1">
+            {t('mealPlans.endBeforeStart', {
+              defaultValue: 'End date cannot be before the start date.',
+            })}
+          </Text>
+        ) : null}
 
         <View className="bg-surface rounded-xl px-4 py-4 mt-4 flex-row items-center justify-between">
           <View className="flex-1 mr-4">
@@ -870,6 +907,15 @@ const MealPlanFormScreen: React.FC<MealPlanFormScreenProps> = ({
           </Text>
         </View>
       </KeyboardAwareScrollView>
+
+      <CalendarSheet
+        ref={calendarRef}
+        selectedDate={draft[dateField] || initialDate}
+        onSelectDate={(date) => {
+          updateDraft(dateField, date);
+          calendarRef.current?.dismiss();
+        }}
+      />
 
       <CopyDaySheet
         ref={copyDaySheetRef}

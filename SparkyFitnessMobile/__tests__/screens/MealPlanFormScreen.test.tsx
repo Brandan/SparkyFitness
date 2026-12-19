@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -30,9 +30,20 @@ jest.mock('../../src/services/mealPlanSelection', () => ({
 jest.mock('../../src/components/ActiveWorkoutBar', () => ({
   useActiveWorkoutBarPadding: jest.fn(() => 0),
 }));
+const mockCalendarProps: {
+  current: {
+    selectedDate: string;
+    onSelectDate: (date: string) => void;
+  } | null;
+} = { current: null };
 jest.mock('../../src/components/CalendarSheet', () => {
   const ReactModule = require('react');
-  const MockCalendarSheet = ReactModule.forwardRef(() => null);
+  const MockCalendarSheet = ReactModule.forwardRef(
+    (props: { selectedDate: string; onSelectDate: (date: string) => void }) => {
+      mockCalendarProps.current = props;
+      return null;
+    }
+  );
   return { __esModule: true, default: MockCalendarSheet };
 });
 jest.mock('../../src/services/nativeTabBarPreference', () => ({
@@ -333,7 +344,7 @@ describe('MealPlanFormScreen', () => {
     });
   });
 
-  test('shows one day at a time with live nutrition totals and no date fields', () => {
+  test('shows one day at a time with live nutrition totals', () => {
     const template: MealPlanTemplate = {
       id: 'plan-1',
       user_id: 'user-1',
@@ -367,8 +378,6 @@ describe('MealPlanFormScreen', () => {
       )
     ).toBeTruthy();
     expect(screen.getByText('Oats')).toBeTruthy();
-    expect(screen.queryByText('Start date')).toBeNull();
-    expect(screen.queryByText('End date')).toBeNull();
 
     fireEvent.press(screen.getByText('Wednesday'));
     expect(screen.queryByText('Oats')).toBeNull();
@@ -717,6 +726,100 @@ describe('MealPlanFormScreen', () => {
     await waitFor(() => {
       expect(refetchNutrition).toHaveBeenCalled();
       expect(updateMealPlanAsync).toHaveBeenCalled();
+    });
+  });
+
+  const datedTemplate = (endDate: string | null): MealPlanTemplate => ({
+    id: 'plan-1',
+    user_id: 'user-1',
+    plan_name: 'Existing plan',
+    description: null,
+    start_date: '2026-09-01',
+    end_date: endDate,
+    is_active: true,
+    assignments: [
+      {
+        id: 'assignment-food',
+        item_type: 'food',
+        day_of_week: 2,
+        meal_type_id: 'lunch',
+        meal_type: 'Lunch',
+        food_id: 'food-1',
+        food_name: 'Oats',
+        variant_id: 'variant-1',
+        quantity: 80,
+        unit: 'g',
+      },
+    ],
+  });
+
+  test('extends a plan by picking a later end date', async () => {
+    const screen = renderScreen({ template: datedTemplate('2026-12-13') });
+
+    fireEvent.press(screen.getByLabelText('End date'));
+    expect(mockCalendarProps.current?.selectedDate).toBe('2026-12-13');
+    act(() => mockCalendarProps.current?.onSelectDate('2026-12-20'));
+    fireEvent.press(screen.getByText('Save'));
+
+    await waitFor(() => {
+      expect(updateMealPlanAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          start_date: '2026-09-01',
+          end_date: '2026-12-20',
+        }),
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+      );
+    });
+  });
+
+  test('clears the end date so the plan has no end', async () => {
+    const screen = renderScreen({ template: datedTemplate('2026-12-13') });
+
+    fireEvent.press(screen.getByLabelText('Clear end date'));
+    expect(screen.getByText('No end date')).toBeTruthy();
+    expect(screen.queryByLabelText('Clear end date')).toBeNull();
+    fireEvent.press(screen.getByText('Save'));
+
+    await waitFor(() => {
+      expect(updateMealPlanAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ end_date: null }),
+        expect.any(String)
+      );
+    });
+  });
+
+  test('refuses an end date before the start date', () => {
+    const screen = renderScreen({ template: datedTemplate(null) });
+
+    fireEvent.press(screen.getByLabelText('End date'));
+    act(() => mockCalendarProps.current?.onSelectDate('2026-08-15'));
+    fireEvent.press(screen.getByText('Save'));
+
+    expect(
+      screen.getByText('End date cannot be before the start date.')
+    ).toBeTruthy();
+    expect(updateMealPlanAsync).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByLabelText('Start date'));
+    act(() => mockCalendarProps.current?.onSelectDate('2026-08-01'));
+    expect(
+      screen.queryByText('End date cannot be before the start date.')
+    ).toBeNull();
+  });
+
+  test('keeps a start date picked for a new plan', async () => {
+    const screen = renderScreen({ initialMeal: meal });
+
+    await waitFor(() => expect(screen.getByDisplayValue('350')).toBeTruthy());
+    fireEvent.press(screen.getByLabelText('Start date'));
+    act(() => mockCalendarProps.current?.onSelectDate('2027-01-04'));
+    fireEvent.press(screen.getByText('Save'));
+
+    await waitFor(() => {
+      expect(createMealPlanAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ start_date: '2027-01-04', end_date: null }),
+        expect.any(String)
+      );
     });
   });
 
