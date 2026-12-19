@@ -489,6 +489,36 @@ describe('PlannedMealRows', () => {
       );
     });
 
+    it('shows what a new amount adds or takes away while it is typed', () => {
+      const withNutrition: PlannedMealItem = {
+        ...oneOff,
+        quantity: 1,
+        calories: 300,
+        nutrition: {
+          ...emptyPlannedNutrition(),
+          calories: 300,
+          protein: 4,
+          carbs: 40,
+          fat: 14,
+        },
+      };
+      const { getByLabelText, getByTestId } = render(
+        <PlannedMealRows items={[withNutrition]} date="2026-10-24" />
+      );
+      fireEvent.press(getByLabelText('Edit Birthday cake'));
+      fireEvent.changeText(getByLabelText('Amount of Birthday cake'), '1.5');
+      const preview = getByTestId('planned-edit-preview');
+      expect(preview).toHaveTextContent(/450 kcal \(\+150\)/);
+      expect(preview).toHaveTextContent(/P: 6\.0g \(\+2\.0\)/);
+      expect(preview).toHaveTextContent(/C: 60\.0g \(\+20\.0\)/);
+      expect(preview).toHaveTextContent(/F: 21\.0g \(\+7\.0\)/);
+
+      fireEvent.changeText(getByLabelText('Amount of Birthday cake'), '0.5');
+      expect(getByTestId('planned-edit-preview')).toHaveTextContent(
+        /F: 7\.0g \(−7\.0\)/
+      );
+    });
+
     it('will not save an amount of zero', () => {
       const { getByLabelText, getByText } = render(
         <PlannedMealRows items={[oneOff]} date="2026-10-24" />
