@@ -781,6 +781,7 @@ const Diary = () => {
           showUnitSelector={true}
           showTimeInput={!planningFood}
           planned={planningFood}
+          onPlannedChange={setPlanningFood}
           showCookedWeight={true}
           defaultMealTime={
             availableMealTypes?.find(

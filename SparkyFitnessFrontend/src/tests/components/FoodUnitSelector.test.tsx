@@ -114,9 +114,11 @@ jest.mock('@/components/ui/select', () => {
     SelectItem: ({
       children,
       value,
+      hint,
     }: {
       children: React.ReactNode;
       value: string;
+      hint?: React.ReactNode;
     }) => {
       const onValueChange = React.useContext(SelectContext);
 
@@ -127,6 +129,7 @@ jest.mock('@/components/ui/select', () => {
           onClick={() => onValueChange(value)}
         >
           {children}
+          {hint ? <small> {hint}</small> : null}
         </button>
       );
     },
@@ -213,12 +216,12 @@ describe('FoodUnitSelector', () => {
       initialUnit: 'g',
       preserveInitialAmountUnit: true,
     });
-    const input = screen.getByLabelText(/^Quantity$/i);
+    const input = screen.getByLabelText(/^Amount$/i);
     expect(input).toHaveValue('600');
     fireEvent.change(input, { target: { value: '700' } });
     fireEvent.click(screen.getByRole('button', { name: /Other grams/ }));
     expect(input).toHaveValue('700');
-    fireEvent.click(screen.getByRole('button', { name: /^1 kg$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^kg serving 1 kg$/ }));
     expect(input).toHaveValue('0.7');
   });
 
@@ -233,7 +236,7 @@ describe('FoodUnitSelector', () => {
       preserveInitialAmountUnit: true,
     });
     fireEvent.click(screen.getByRole('button', { name: /^ml$/ }));
-    const input = screen.getByLabelText(/^Quantity$/i);
+    const input = screen.getByLabelText(/^Amount$/i);
     expect(input).toHaveValue('');
     fireEvent.change(screen.getByLabelText(/1 ml =/), {
       target: { value: '2' },
@@ -265,7 +268,7 @@ describe('FoodUnitSelector', () => {
       const unitName = screen.getByLabelText('Unit name');
       if (initialName)
         fireEvent.change(unitName, { target: { value: initialName } });
-      const input = screen.getByLabelText(/^Quantity$/i);
+      const input = screen.getByLabelText(/^Amount$/i);
       fireEvent.change(input, { target: { value: '3' } });
       expect(input).toHaveValue('3');
       for (const name of ['scoops', '', 'scoopful']) {
@@ -316,7 +319,7 @@ describe('FoodUnitSelector', () => {
     fireEvent.change(screen.getByLabelText(/1 ml =/), {
       target: { value: '2' },
     });
-    expect(screen.getByLabelText(/^Quantity$/i)).toHaveValue('600');
+    expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('600');
   });
 
   it.each([null, undefined, -1, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -514,7 +517,7 @@ describe('FoodUnitSelector', () => {
 
     await renderSelector(food);
 
-    const quantityInput = screen.getByLabelText(/^Quantity$/i);
+    const quantityInput = screen.getByLabelText(/^Amount$/i);
     expect(quantityInput).toHaveValue('3');
 
     fireEvent.change(quantityInput, { target: { value: '' } });
@@ -538,7 +541,7 @@ describe('FoodUnitSelector', () => {
 
     await renderSelector(food, { onSelect });
 
-    const quantityInput = screen.getByLabelText(/^Quantity$/i);
+    const quantityInput = screen.getByLabelText(/^Amount$/i);
     fireEvent.change(quantityInput, { target: { value: '0.25' } });
     expect(quantityInput).toHaveValue('0.25');
 
@@ -564,7 +567,7 @@ describe('FoodUnitSelector', () => {
 
     await renderSelector(food);
 
-    const quantityInput = screen.getByLabelText(/^Quantity$/i);
+    const quantityInput = screen.getByLabelText(/^Amount$/i);
     await waitFor(() => {
       expect(quantityInput).toHaveFocus();
       expect(selectSpy).toHaveBeenCalled();
@@ -576,7 +579,7 @@ describe('FoodUnitSelector', () => {
   it('submits the calculated food quantity without requiring blur', async () => {
     const onSelect = jest.fn();
     await renderSelector(createFood(createVariant({})), { onSelect });
-    const input = screen.getByLabelText(/^Quantity$/i);
+    const input = screen.getByLabelText(/^Amount$/i);
     fireEvent.change(input, { target: { value: '30*5' } });
     fireEvent.click(screen.getByRole('button', { name: /Add to Meal/i }));
     await waitFor(() => expect(onSelect).toHaveBeenCalled());
@@ -586,7 +589,7 @@ describe('FoodUnitSelector', () => {
   it('blocks an invalid calculation from logging the previous quantity', async () => {
     const onSelect = jest.fn();
     await renderSelector(createFood(createVariant({})), { onSelect });
-    const input = screen.getByLabelText(/^Quantity$/i);
+    const input = screen.getByLabelText(/^Amount$/i);
     fireEvent.change(input, { target: { value: '1/0' } });
     fireEvent.click(screen.getByRole('button', { name: /Add to Meal/i }));
     expect(input).toBeInvalid();
@@ -685,7 +688,7 @@ describe('FoodUnitSelector', () => {
       );
       await waitFor(() => expect(mockFetchQuery).toHaveBeenCalled());
       await waitFor(() =>
-        expect(screen.getByLabelText(/^Quantity$/i)).toBeInTheDocument()
+        expect(screen.getByLabelText(/^Amount$/i)).toBeInTheDocument()
       );
       expect(
         screen.queryByRole('switch', { name: 'Weighed it cooked' })
@@ -717,7 +720,7 @@ describe('FoodUnitSelector', () => {
       expect(screen.getByRole('status')).toHaveTextContent(
         '= 120 g raw · 432 kcal'
       );
-      expect(screen.getByLabelText(/^Quantity$/i)).toHaveValue('120');
+      expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('120');
 
       fireEvent.click(screen.getByRole('button', { name: 'Add to Meal' }));
       await waitFor(() => expect(onSelect).toHaveBeenCalled());
@@ -760,7 +763,7 @@ describe('FoodUnitSelector', () => {
       fireEvent.change(screen.getByLabelText('You ate (cooked, g)'), {
         target: { value: '250' },
       });
-      expect(screen.getByLabelText(/^Quantity$/i)).toHaveValue('100');
+      expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('100');
 
       fireEvent.click(screen.getByRole('button', { name: 'New batch' }));
       expect(
@@ -772,7 +775,7 @@ describe('FoodUnitSelector', () => {
       fireEvent.change(screen.getByLabelText('Cooked weight of batch (g)'), {
         target: { value: '200' },
       });
-      expect(screen.getByLabelText(/^Quantity$/i)).toHaveValue('125');
+      expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('125');
 
       fireEvent.click(screen.getByRole('button', { name: 'Add to Meal' }));
       await waitFor(() => expect(onSelect).toHaveBeenCalled());
@@ -826,7 +829,7 @@ describe('FoodUnitSelector', () => {
         target: { value: '250' },
       });
       fireEvent.click(screen.getByRole('button', { name: /Half portion/ }));
-      expect(screen.getByLabelText(/^Quantity$/i)).toHaveValue('100');
+      expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('100');
 
       fireEvent.click(screen.getByRole('button', { name: 'Add to Meal' }));
       await waitFor(() => expect(onSelect).toHaveBeenCalled());
@@ -861,6 +864,112 @@ describe('FoodUnitSelector', () => {
       await waitFor(() => expect(onSelect).toHaveBeenCalled());
       expect(onSelect.mock.calls[0][1]).toBe(0.25);
       expect(onSelect.mock.calls[0][7]).toBe(0.125);
+    });
+  });
+
+  describe('unit-only amounts', () => {
+    const steak = () =>
+      createFood(
+        createVariant({
+          id: 'steak-4oz',
+          serving_size: 4,
+          serving_unit: 'oz',
+          calories: 180,
+        })
+      );
+
+    it('lists the unit with its serving and says how many servings the amount is', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      await renderSelector(steak());
+      expect(
+        screen.getByRole('button', { name: 'oz serving 4 oz' })
+      ).toBeInTheDocument();
+      const input = screen.getByLabelText(/^Amount$/i);
+      expect(input).toHaveValue('4');
+      expect(screen.getByText(/^= 1 servings? of 4 oz$/)).toBeInTheDocument();
+      fireEvent.change(input, { target: { value: '10' } });
+      expect(screen.getByText('= 2.5 servings of 4 oz')).toBeInTheDocument();
+      expect(screen.getByText(/Nutrition for 10 oz:/)).toBeInTheDocument();
+    });
+
+    it('leaves the servings line out for a one-unit serving', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      await renderSelector(
+        createFood(
+          createVariant({ id: 'one-oz', serving_size: 1, serving_unit: 'oz' })
+        )
+      );
+      expect(screen.queryByText(/servings? of/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Eaten / Planned switch', () => {
+    const steak = () =>
+      createFood(
+        createVariant({
+          id: 'steak-g',
+          serving_size: 100,
+          serving_unit: 'g',
+          calories: 250,
+        })
+      );
+
+    it('is only offered when the parent can plan', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      await renderSelector(steak());
+      expect(
+        screen.queryByRole('tab', { name: 'Planned' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('is not offered when editing an entry', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      await renderSelector(steak(), {
+        initialQuantity: 100,
+        onPlannedChange: jest.fn(),
+      });
+      expect(
+        screen.queryByRole('tab', { name: 'Planned' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('reports the choice and keeps the typed amount', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      const onPlannedChange = jest.fn();
+      await renderSelector(steak(), {
+        onPlannedChange,
+        showCookedWeight: true,
+      });
+      expect(screen.getByRole('tab', { name: 'Eaten' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+      fireEvent.change(screen.getByLabelText(/^Amount$/i), {
+        target: { value: '250' },
+      });
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Planned' }));
+      expect(onPlannedChange).toHaveBeenCalledWith(true);
+      expect(screen.getByLabelText(/^Amount$/i)).toHaveValue('250');
+    });
+
+    it('drops cooked weight and the note while planning', async () => {
+      mockFetchQuery.mockResolvedValue([]);
+      await renderSelector(steak(), {
+        planned: true,
+        onPlannedChange: jest.fn(),
+        showCookedWeight: true,
+      });
+      expect(screen.getByRole('tab', { name: 'Planned' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+      expect(
+        screen.queryByRole('switch', { name: 'Weighed it cooked' })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/note/i)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Add to Plan' })
+      ).toBeInTheDocument();
     });
   });
 });

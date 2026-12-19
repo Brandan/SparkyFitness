@@ -9008,7 +9008,12 @@
       "enterEaten": "Enter the cooked weight you ate."
     },
     "planTitle": "Plan {{name}}",
-    "addToPlan": "Add to Plan"
+    "addToPlan": "Add to Plan",
+    "planDescription": "Choose how much you plan to have. It isn't counted until you add it to your diary.",
+    "amount": "Amount",
+    "servingHint": "serving {{serving}}",
+    "servingsOf_one": "= {{count}} serving of {{serving}}",
+    "servingsOf_other": "= {{count}} servings of {{serving}}"
   },
   "healthMetrics": {
     "activeCalories": "Active Calories",

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { TimeInput } from '@/components/ui/TimeInput';
 import { NumericInput } from '@/components/NumericInput';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -116,6 +117,12 @@ interface FoodUnitSelectorProps {
   showMealTypeSelect?: boolean;
   /** Planning a food for later: no per-entry note, and the button says so. */
   planned?: boolean;
+  /**
+   * Offer an Eaten / Planned switch in the dialog. Only the Diary passes it,
+   * because only the Diary can save a planned food; the parent owns the value
+   * through `planned` and routes the save.
+   */
+  onPlannedChange?: (planned: boolean) => void;
   availableMealTypes?: Array<{
     id: string;
     name: string;
@@ -144,6 +151,7 @@ const FoodUnitSelector = ({
   defaultMealTime,
   showMealTypeSelect,
   planned,
+  onPlannedChange,
   availableMealTypes,
   showCookedWeight = false,
 }: FoodUnitSelectorProps) => {
@@ -704,9 +712,13 @@ const FoodUnitSelector = ({
     ? pendingUnit.trim() || '?'
     : selectedVariant?.serving_unit || '';
   // Converting to a new unit saves a variant first; the cooked weight is only
-  // offered on a unit the food already has.
+  // offered on a unit the food already has. A planned food stores no cooked
+  // weight, so the switch is not offered while planning.
   const cookedSectionShown =
-    showCookedWeight && !isConverting && isCookedWeightUnit(displayUnit);
+    showCookedWeight &&
+    !planned &&
+    !isConverting &&
+    isCookedWeightUnit(displayUnit);
   useOnChange([cookedSectionShown], () => {
     if (cookedSectionShown) return;
     setCookedEnabled(false);
@@ -783,6 +795,23 @@ const FoodUnitSelector = ({
         : selectedVariant
           ? formatQuantityServingLabel(quantity, selectedVariant)
           : `${quantity} ${displayUnit}`.trim();
+  // The amount is always in the unit; the variant is only the reference
+  // serving its nutrition is given for. Say how many of those the amount is,
+  // unless the serving is a single unit (10 oz = 10 servings of 1 oz).
+  const servingsHint =
+    !isConverting &&
+    selectedVariant &&
+    quantity !== undefined &&
+    Number.isFinite(quantity) &&
+    selectedVariant.serving_size > 0 &&
+    selectedVariant.serving_size !== 1
+      ? t('foodUnitSelector.servingsOf', {
+          count: Number((quantity / selectedVariant.serving_size).toFixed(2)),
+          serving: formatServingLabel(selectedVariant),
+          defaultValue: '= {{count}} servings of {{serving}}',
+        })
+      : null;
+  const showPlannedSwitch = !!onPlannedChange && !initialQuantity;
 
   return (
     <Dialog
@@ -821,12 +850,33 @@ const FoodUnitSelector = ({
                   name: food?.name,
                   defaultValue: `Edit the quantity and unit for ${food?.name}.`,
                 })
-              : t(
-                  'foodUnitSelector.addDescription',
-                  'Select the quantity and unit for your food entry.'
-                )}
+              : planned
+                ? t(
+                    'foodUnitSelector.planDescription',
+                    "Choose how much you plan to have. It isn't counted until you add it to your diary."
+                  )
+                : t(
+                    'foodUnitSelector.addDescription',
+                    'Select the quantity and unit for your food entry.'
+                  )}
           </DialogDescription>
         </DialogHeader>
+
+        {showPlannedSwitch && (
+          <Tabs
+            value={planned ? 'planned' : 'eaten'}
+            onValueChange={(value) => onPlannedChange(value === 'planned')}
+          >
+            <TabsList className="grid w-full grid-cols-2 h-auto">
+              <TabsTrigger value="eaten" className="min-h-11">
+                {t('mealCard.logEaten', 'Eaten')}
+              </TabsTrigger>
+              <TabsTrigger value="planned" className="min-h-11">
+                {t('mealCard.logPlanned', 'Planned')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
 
         {loading ? (
           <div>{t('foodUnitSelector.loadingUnits', 'Loading units...')}</div>
@@ -836,28 +886,45 @@ const FoodUnitSelector = ({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="quantity">
-                    {t('foodUnitSelector.quantity', 'Quantity')}
+                    {t('foodUnitSelector.amount', 'Amount')}
                   </Label>
-                  <NumericInput
-                    allowExpressions
-                    ref={quantityInputRef}
-                    id="quantity"
-                    step="any"
-                    min="0.01"
-                    decimals={3}
-                    required
-                    disabled={cookedSectionShown && cookedEnabled}
-                    value={quantity}
-                    onValueChange={(newQuantity) => {
-                      debug(loggingLevel, 'Quantity changed:', newQuantity);
-                      if (preserveInitialAmountUnit && newQuantity !== quantity)
-                        recipeAmount.current = {
-                          quantity: newQuantity,
-                          unit: displayUnit,
-                        };
-                      setQuantity(newQuantity);
-                    }}
-                  />
+                  <div className="relative">
+                    <NumericInput
+                      aria-describedby={
+                        servingsHint ? 'quantity-servings' : undefined
+                      }
+                      className={displayUnit ? 'pr-14' : undefined}
+                      allowExpressions
+                      ref={quantityInputRef}
+                      id="quantity"
+                      step="any"
+                      min="0.01"
+                      decimals={3}
+                      required
+                      disabled={cookedSectionShown && cookedEnabled}
+                      value={quantity}
+                      onValueChange={(newQuantity) => {
+                        debug(loggingLevel, 'Quantity changed:', newQuantity);
+                        if (
+                          preserveInitialAmountUnit &&
+                          newQuantity !== quantity
+                        )
+                          recipeAmount.current = {
+                            quantity: newQuantity,
+                            unit: displayUnit,
+                          };
+                        setQuantity(newQuantity);
+                      }}
+                    />
+                    {displayUnit && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-3 flex max-w-12 items-center truncate text-sm text-muted-foreground"
+                      >
+                        {displayUnit}
+                      </span>
+                    )}
+                  </div>
                   {preserveInitialAmountUnit &&
                     (initialQuantity === undefined ||
                       initialAmountFactor === null) && (
@@ -893,9 +960,17 @@ const FoodUnitSelector = ({
 
                           return (
                             variant.id && (
-                              <SelectItem key={variant.id} value={variant.id}>
+                              <SelectItem
+                                key={variant.id}
+                                value={variant.id}
+                                hint={t('foodUnitSelector.servingHint', {
+                                  serving: formatServingLabel(variant),
+                                  defaultValue: 'serving {{serving}}',
+                                })}
+                              >
                                 <span className="flex items-center gap-1.5">
-                                  {formatServingLabel(variant)}
+                                  {variant.serving_unit ||
+                                    formatServingLabel(variant)}
                                   {variant.source === 'ai_estimate' &&
                                     aiConfidence && (
                                       <Sparkles
@@ -954,6 +1029,15 @@ const FoodUnitSelector = ({
                   </div>
                 </div>
               </div>
+
+              {servingsHint && (
+                <p
+                  id="quantity-servings"
+                  className="-mt-2 text-sm text-muted-foreground"
+                >
+                  {servingsHint}
+                </p>
+              )}
 
               {cookedSectionShown && (
                 <CookedWeightSection
