@@ -374,6 +374,7 @@ export function EditFoodMode({
   }
 
   const isSavingRef = useRef(false);
+  const [makeDefault, setMakeDefault] = useState(false);
 
   useEffect(() => {
     const unsub = navigation.addListener('beforeRemove', (e) => {
@@ -405,6 +406,8 @@ export function EditFoodMode({
         }
       }
 
+      // The switch describes the unit on screen, so a new unit starts off.
+      setMakeDefault(false);
       if (selection.kind === 'existing') {
         setPendingUnitSelection(selection);
         setCurrentVariantId(selection.variant.id ?? variantId);
@@ -431,6 +434,12 @@ export function EditFoodMode({
 
   const isDraftSelection = pendingUnitSelection?.kind === 'draft';
 
+  // "Default unit": the selected saved unit may already be the default (then
+  // the switch is on and locked); otherwise turning it on makes the unit the
+  // default when the food is saved. A new unit can be made default too.
+  const selectedIsDefault =
+    !isDraftSelection &&
+    !!variants?.find((variant) => variant.id === currentVariantId)?.is_default;
   const buildGroupNutrition = useCallback(
     (
       data: FoodFormData,
@@ -599,6 +608,25 @@ export function EditFoodMode({
           }
         }
         invalidateFoodCaches(queryClient, foodId);
+      };
+
+      const persistDefaultUnit = async () => {
+        if (!makeDefault || !nextVariantId) return;
+        try {
+          await setDefaultFoodVariant(foodId, nextVariantId);
+          invalidateFoodCaches(queryClient, foodId);
+        } catch {
+          // Everything else is saved; a retry would create the new unit twice.
+          Toast.show({
+            type: 'error',
+            text1: t('foodForm.defaultUnitFailed', {
+              defaultValue: 'Could not make this the default unit',
+            }),
+            text2: t('foodForm.foodSaved', {
+              defaultValue: 'Your food was saved.',
+            }),
+          });
+        }
       };
 
       if (draftSelection) {
@@ -771,6 +799,7 @@ export function EditFoodMode({
             }
             invalidateFoodCaches(queryClient, foodId);
             await persistPortions();
+            await persistDefaultUnit();
             // Skip the diff/overwrite path — new variant is already saved.
             setEquivalentBaseline(equivalentDraft);
             Toast.show({
@@ -874,6 +903,7 @@ export function EditFoodMode({
       }
 
       await persistPortions();
+      await persistDefaultUnit();
       if (!skipPortionScaling) {
         setEquivalentBaseline(equivalentDraft);
       }
@@ -995,6 +1025,8 @@ export function EditFoodMode({
         noteImages={savedNoteImages}
         isSubmitting={isSubmitting}
         hideSubmitButton={usesNativeHeader}
+        showAutoScaleNutrition
+        convertServingSizeOnUnitChange
         headerChildren={({ name, brand }) => (
           <View className="mb-4">
             <ScanNutritionLabelButton
@@ -1026,6 +1058,12 @@ export function EditFoodMode({
           items: equivalentDraft,
           onChange: setEquivalentDraft,
           disabled: isDraftSelection,
+          servingKey: currentVariantId,
+        }}
+        defaultUnit={{
+          value: selectedIsDefault || makeDefault,
+          locked: selectedIsDefault,
+          onChange: setMakeDefault,
         }}
         portions={{ items: portionDraft, onChange: setPortionDraft }}
         customNutrients={currentCustomNutrients}

@@ -42,6 +42,7 @@ import type {
   FoodUnitVariant,
 } from '../types/foodUnitVariants';
 import { formatFoodFormNumber } from '../utils/foodDetails';
+import { convertServingAmount } from '../utils/equivalentSizes';
 import { localizeFoodUnit } from '../utils/foodUnitLocalization';
 import { SAVE_LABEL } from '../hooks/useScreenHeader';
 import {
@@ -120,13 +121,27 @@ export interface FoodFormProps {
    * When the user picks a new serving unit compatible with the current one
    * (e.g. g ↔ oz), convert the serving size value to keep the same quantity
    * expressed in the new unit. Incompatible swaps (g → cup) leave the value
-   * alone — the user is relabeling, not converting.
+   * alone — the user is relabeling, not converting. With a unit selector the
+   * nutrition stays the same too (100 g → 3.53 oz), and Auto Scale Nutrition
+   * turns on (unless the user set it) so typing a new amount rescales it.
    */
   convertServingSizeOnUnitChange?: boolean;
   equivalents?: {
     items: EquivalentUnit[];
     onChange: (next: EquivalentUnit[]) => void;
     disabled?: boolean;
+    /** Changes when the rows are reloaded for another saved unit. */
+    servingKey?: string;
+  };
+  /**
+   * The "Default unit" switch: on for the unit that is pre-selected when the
+   * food is logged. `locked` means the selected unit already is the default,
+   * so the switch shows on and can't be turned off (a food always has one).
+   */
+  defaultUnit?: {
+    value: boolean;
+    locked: boolean;
+    onChange: (value: boolean) => void;
   };
   portions?: {
     items: EditableFoodPortion[];
@@ -198,7 +213,8 @@ type FieldRefName =
 function resolveCompatibleDraft(
   previous: FoodFormData,
   variant: FoodUnitVariant,
-  precise: Readonly<Partial<Record<NumericFoodFormField, number>>>
+  precise: Readonly<Partial<Record<NumericFoodFormField, number>>>,
+  convertedServingSize: number | null = null
 ): {
   form: FoodFormData;
   servingSize: number;
@@ -206,9 +222,11 @@ function resolveCompatibleDraft(
 } {
   const currentServingSize =
     precise.servingSize ?? parseDecimalInput(previous.servingSize);
-  const nextServingSize = isPositiveNumber(currentServingSize)
-    ? currentServingSize
-    : variant.serving_size;
+  const nextServingSize =
+    convertedServingSize ??
+    (isPositiveNumber(currentServingSize)
+      ? currentServingSize
+      : variant.serving_size);
   const scaledVariant = scaleCompatibleDraftVariant(variant, nextServingSize);
   const nextPrecise: Partial<Record<NumericFoodFormField, number>> = {
     ...precise,
@@ -221,7 +239,17 @@ function resolveCompatibleDraft(
   });
   nextPrecise.servingSize = nextServingSize;
   return {
-    form: applyCompatibleDraftToFormState(previous, variant, scaledVariant),
+    form:
+      convertedServingSize === null
+        ? applyCompatibleDraftToFormState(previous, variant, scaledVariant)
+        : {
+            ...applyCompatibleDraftToFormState(
+              previous,
+              variant,
+              scaledVariant
+            ),
+            servingSize: String(convertedServingSize),
+          },
     servingSize: nextServingSize,
     precise: nextPrecise,
   };
@@ -242,6 +270,7 @@ const FoodForm: React.FC<FoodFormProps> = ({
   unitSelector,
   convertServingSizeOnUnitChange = false,
   equivalents,
+  defaultUnit,
   portions,
   noteImages,
   headerChildren,
@@ -385,6 +414,7 @@ const FoodForm: React.FC<FoodFormProps> = ({
   // leaves them ahead of what Save reads.
   const [pendingCompatibleDraft, setPendingCompatibleDraft] = useState<{
     variant: FoodUnitVariant;
+    convertedServingSize?: number | null;
   } | null>(null);
   const latestFormRef = useRef(form);
   useLayoutEffect(() => {
@@ -395,7 +425,8 @@ const FoodForm: React.FC<FoodFormProps> = ({
     const next = resolveCompatibleDraft(
       latestFormRef.current,
       pendingCompatibleDraft.variant,
-      preciseNumericValuesRef.current
+      preciseNumericValuesRef.current,
+      pendingCompatibleDraft.convertedServingSize ?? null
     );
     preciseNumericValuesRef.current = next.precise;
     if (isPositiveNumber(next.servingSize)) {
@@ -478,16 +509,43 @@ const FoodForm: React.FC<FoodFormProps> = ({
   };
 
   const applyCompatibleDraftSelection = (variant: FoodUnitVariant) => {
+    if (
+      convertServingSizeOnUnitChange &&
+      showAutoScaleNutrition &&
+      !hasTouchedAutoScale &&
+      form.servingUnit &&
+      form.servingUnit !== variant.serving_unit &&
+      getConversionFactor(form.servingUnit, variant.serving_unit) !== null
+    ) {
+      // Same food, new unit: the next thing is usually a new amount (100 g →
+      // 3.53 oz → 1 oz), which should rescale the nutrition.
+      setAutoScaleNutrition(true);
+    }
+    // Express the same amount in the new unit (100 g → 3.53 oz) so the
+    // nutrition stays as it was, instead of keeping the number (100 oz).
+    const currentServingSize =
+      preciseNumericValuesRef.current.servingSize ??
+      parseDecimalInput(form.servingSize);
+    const convertedServingSize =
+      convertServingSizeOnUnitChange &&
+      isPositiveNumber(currentServingSize) &&
+      form.servingUnit !== variant.serving_unit
+        ? convertServingAmount(
+            { size: currentServingSize, unit: form.servingUnit },
+            variant.serving_unit
+          )
+        : null;
     setForm(
       (previous) =>
         resolveCompatibleDraft(
           previous,
           variant,
-          preciseNumericValuesRef.current
+          preciseNumericValuesRef.current,
+          convertedServingSize
         ).form
     );
     // The refs that go with the new form are written after it commits.
-    setPendingCompatibleDraft({ variant });
+    setPendingCompatibleDraft({ variant, convertedServingSize });
   };
 
   const update = (field: keyof FoodFormData, value: string) => {
@@ -1375,6 +1433,11 @@ const FoodForm: React.FC<FoodFormProps> = ({
               items={equivalents.items}
               onChange={equivalents.onChange}
               disabled={equivalents.disabled}
+              serving={{
+                size: parseDecimalInput(form.servingSize),
+                unit: form.servingUnit,
+              }}
+              servingKey={equivalents.servingKey}
               textMuted={textMuted}
               accentColor={accentColor}
             />
@@ -1396,6 +1459,22 @@ const FoodForm: React.FC<FoodFormProps> = ({
                   setHasTouchedAutoScale(true);
                   setAutoScaleNutrition(value);
                 }}
+              />
+            </View>
+          ) : null}
+
+          {defaultUnit ? (
+            <View className="flex-row items-center justify-between mt-1.5">
+              <Text className="text-text-secondary text-base">
+                {t('foodForm.defaultUnit', { defaultValue: 'Default unit' })}
+              </Text>
+              <Switch
+                accessibilityLabel={t('foodForm.defaultUnit', {
+                  defaultValue: 'Default unit',
+                })}
+                value={defaultUnit.value}
+                disabled={defaultUnit.locked || isSubmitting}
+                onValueChange={defaultUnit.onChange}
               />
             </View>
           ) : null}
