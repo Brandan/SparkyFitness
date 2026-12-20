@@ -18,6 +18,9 @@ name: Deploy to fitness.thelloyds.net
 on:
   push:
     branches: [main]
+  # Lets a branch be built and shipped to the server for testing before it is
+  # merged: Actions > Deploy to fitness.thelloyds.net > Run workflow.
+  workflow_dispatch:
 
 concurrency:
   group: thelloyds-deploy

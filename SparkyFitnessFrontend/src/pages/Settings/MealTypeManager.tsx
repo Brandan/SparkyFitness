@@ -26,10 +26,29 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import SortableRow from '@/components/SortableRow';
+import { ToastAction } from '@/components/ui/toast';
+import { toast } from '@/hooks/use-toast';
+import {
   mealTypeDeletionImpactOptions,
   useCreateMealTypeMutation,
   useDeleteMealTypeMutation,
   useMealTypes,
+  useSetMealTypeOrderMutation,
   useUpdateMealTypeMutation,
 } from '@/hooks/Diary/useMealTypes';
 import type { DeleteMealTypeOptions } from '@/hooks/Diary/useMealTypes';
@@ -48,7 +67,6 @@ const MealTypeManager = () => {
     useState<MealTypeDefinition | null>(null);
 
   const [newName, setNewName] = useState('');
-  const [newSortOrder, setNewSortOrder] = useState(100);
   const [newDefaultTime, setNewDefaultTime] = useState<string>('');
 
   const [pendingDeletion, setPendingDeletion] =
@@ -59,17 +77,62 @@ const MealTypeManager = () => {
   const { mutateAsync: createMealType } = useCreateMealTypeMutation();
   const { mutateAsync: updateMealType } = useUpdateMealTypeMutation();
   const { mutateAsync: deleteMealType } = useDeleteMealTypeMutation();
+  const { mutate: saveOrder } = useSetMealTypeOrderMutation();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  // Every meal can move, the default ones included: the order is the
+  // person's own and never changes anyone else's.
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const from = mealTypes.findIndex((mt) => mt.id === active.id);
+    const to = mealTypes.findIndex((mt) => mt.id === over.id);
+    if (from < 0 || to < 0) return;
+    const before = mealTypes.map((mt) => mt.id);
+    const after = arrayMove(before, from, to);
+    const moved = mealTypes[from];
+    saveOrder(after, {
+      onSuccess: () =>
+        toast({
+          title: t('mealTypeManager.moved', 'Moved {{name}}', {
+            name: moved ? getDisplayName(moved.name) : '',
+          }),
+          action: (
+            <ToastAction
+              altText={t('plannedMeals.undo', 'Undo')}
+              onClick={() =>
+                saveOrder(before, {
+                  onSuccess: () =>
+                    toast({
+                      title: t(
+                        'mealTypeManager.orderRestored',
+                        'Order restored'
+                      ),
+                    }),
+                })
+              }
+            >
+              {t('plannedMeals.undo', 'Undo')}
+            </ToastAction>
+          ),
+        }),
+    });
+  };
 
   const handleAdd = async () => {
     if (!newName.trim()) return;
 
+    // No position: a new meal goes at the end, then can be dragged.
     await createMealType({
       name: newName.trim(),
-      sort_order: Number(newSortOrder),
       default_time: newDefaultTime || null,
     });
     setNewName('');
-    setNewSortOrder(100);
     setNewDefaultTime('');
     setIsAddDialogOpen(false);
   };
@@ -81,7 +144,6 @@ const MealTypeManager = () => {
       id: editingMealType.id,
       data: {
         name: newName.trim(),
-        sort_order: Number(newSortOrder),
         default_time: newDefaultTime || null,
       },
     });
@@ -139,7 +201,6 @@ const MealTypeManager = () => {
   const openEditDialog = (item: MealTypeDefinition) => {
     setEditingMealType(item);
     setNewName(item.name);
-    setNewSortOrder(item.sort_order);
     setNewDefaultTime(toHourMinute(item.default_time) || '');
     setIsEditDialogOpen(true);
   };
@@ -194,22 +255,6 @@ const MealTypeManager = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>
-                    {t('mealTypeManager.sortOrderLabel', 'Sort Order')}
-                  </Label>
-                  <Input
-                    type="number"
-                    value={newSortOrder}
-                    onChange={(e) => setNewSortOrder(Number(e.target.value))}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      'mealTypeManager.sortHelp',
-                      'Lower numbers appear first. (Breakfast=10, Lunch=20, Dinner=40)'
-                    )}
-                  </p>
-                </div>
-                <div className="space-y-2">
                   <Label id="new-meal-default-time-label">
                     {t(
                       'mealTypeManager.defaultTimeOptional',
@@ -241,132 +286,164 @@ const MealTypeManager = () => {
             'Customize meal categories and default start times. Suggested meal types adapt dynamically to your schedule when logging food.'
           )}
         </p>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'mealTypeManager.reorderHint',
+            'Drag a meal by its handle to change the order the Diary shows them in.'
+          )}
+        </p>
       </div>
 
       {/* List */}
-      <div className="space-y-2">
-        {mealTypes.map((item) => {
-          const isSystem = item.user_id === null;
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={mealTypes.map((mt) => mt.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="space-y-2">
+            {mealTypes.map((item) => {
+              const isSystem = item.user_id === null;
 
-          return (
-            <div
-              key={item.id}
-              className="flex items-center justify-between p-3 border rounded-md bg-card"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col">
-                  <span className="font-medium">
-                    {getDisplayName(item.name)}
-                  </span>
-                </div>
-                {isSystem && (
-                  <Badge variant="secondary" className="text-xs">
-                    {t('mealTypeManager.default', 'Default')}
-                  </Badge>
-                )}
-              </div>
-
-              <div className="flex items-center gap-4">
-                <span className="text-xs text-muted-foreground">
-                  {t('mealTypeManager.order', {
-                    defaultValue: 'Order: {{order}}',
-                    order: item.sort_order,
-                  })}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span
-                    id={`meal-default-time-${item.id}-label`}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {t('mealTypeManager.defaultTime', 'Default Time:')}
-                  </span>
-                  <TimeInput
-                    aria-labelledby={`meal-default-time-${item.id}-label`}
-                    className="w-[100px] h-8 text-xs p-1"
-                    key={`${item.id}-${item.default_time}`}
-                    defaultValue={toHourMinute(item.default_time) || ''}
-                    onBlur={async (val) => {
-                      if (val !== (toHourMinute(item.default_time) || '')) {
-                        await updateMealType({
-                          id: item.id,
-                          data: { default_time: val || null },
-                        });
-                      }
-                    }}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggleVisibility(item)}
-                    title={
-                      item.is_visible
-                        ? t('mealTypeManager.hideFromDiary', 'Hide from Diary')
-                        : t('mealTypeManager.showInDiary', 'Show in Diary')
+              return (
+                <SortableRow
+                  key={item.id}
+                  id={item.id}
+                  disabled={mealTypes.length < 2}
+                  handleLabel={t(
+                    'mealTypeManager.reorderLabel',
+                    'Reorder {{name}}',
+                    {
+                      name: getDisplayName(item.name),
                     }
-                  >
-                    {item.is_visible ? (
-                      <Eye className="w-4 h-4" />
-                    ) : (
-                      <EyeOff className="w-4 h-4 text-muted-foreground" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggleQuickLog(item)}
-                    title={
-                      item.show_in_quick_log
-                        ? t(
-                            'mealTypeManager.hideFromQuickLog',
-                            'Hide from Quick Food Log'
-                          )
-                        : t(
-                            'mealTypeManager.showInQuickLog',
-                            'Show in Quick Food Log'
-                          )
-                    }
-                  >
-                    {item.show_in_quick_log !== false ? (
-                      <Zap className="w-4 h-4 text-yellow-500" />
-                    ) : (
-                      <ZapOff className="w-4 h-4 text-muted-foreground" />
-                    )}
-                  </Button>
-                  {isSystem ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled
-                      className="opacity-50"
-                    >
-                      <Lock className="w-4 h-4" />
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEditDialog(item)}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDeleteRequest(item)}
-                      >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
-                    </>
                   )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                >
+                  {(handle) => (
+                    <div className="flex items-center justify-between py-1 pr-3 pl-1 border rounded-md bg-card">
+                      <div className="flex items-center gap-1">
+                        {handle}
+                        <div className="flex flex-col">
+                          <span className="font-medium">
+                            {getDisplayName(item.name)}
+                          </span>
+                        </div>
+                        {isSystem && (
+                          <Badge variant="secondary" className="text-xs">
+                            {t('mealTypeManager.default', 'Default')}
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            id={`meal-default-time-${item.id}-label`}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t('mealTypeManager.defaultTime', 'Default Time:')}
+                          </span>
+                          <TimeInput
+                            aria-labelledby={`meal-default-time-${item.id}-label`}
+                            className="w-[100px] h-8 text-xs p-1"
+                            key={`${item.id}-${item.default_time}`}
+                            defaultValue={toHourMinute(item.default_time) || ''}
+                            onBlur={async (val) => {
+                              if (
+                                val !== (toHourMinute(item.default_time) || '')
+                              ) {
+                                await updateMealType({
+                                  id: item.id,
+                                  data: { default_time: val || null },
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleVisibility(item)}
+                            title={
+                              item.is_visible
+                                ? t(
+                                    'mealTypeManager.hideFromDiary',
+                                    'Hide from Diary'
+                                  )
+                                : t(
+                                    'mealTypeManager.showInDiary',
+                                    'Show in Diary'
+                                  )
+                            }
+                          >
+                            {item.is_visible ? (
+                              <Eye className="w-4 h-4" />
+                            ) : (
+                              <EyeOff className="w-4 h-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleQuickLog(item)}
+                            title={
+                              item.show_in_quick_log
+                                ? t(
+                                    'mealTypeManager.hideFromQuickLog',
+                                    'Hide from Quick Food Log'
+                                  )
+                                : t(
+                                    'mealTypeManager.showInQuickLog',
+                                    'Show in Quick Food Log'
+                                  )
+                            }
+                          >
+                            {item.show_in_quick_log !== false ? (
+                              <Zap className="w-4 h-4 text-yellow-500" />
+                            ) : (
+                              <ZapOff className="w-4 h-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                          {isSystem ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled
+                              className="opacity-50"
+                            >
+                              <Lock className="w-4 h-4" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEditDialog(item)}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleDeleteRequest(item)}
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </SortableRow>
+              );
+            })}
+          </div>
+        </SortableContext>
+      </DndContext>
 
       {/* Edit Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -382,14 +459,6 @@ const MealTypeManager = () => {
               <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t('mealTypeManager.sortOrderLabel', 'Sort Order')}</Label>
-              <Input
-                type="number"
-                value={newSortOrder}
-                onChange={(e) => setNewSortOrder(Number(e.target.value))}
               />
             </div>
             <div className="space-y-2">

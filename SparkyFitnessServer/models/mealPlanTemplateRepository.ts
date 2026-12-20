@@ -112,7 +112,7 @@ async function createMealPlanTemplate(planData: any) {
                                 'quantity', a.quantity,
                                 'unit', a.unit,
                                 'sort_order', a.sort_order
-                            ) ORDER BY a.day_of_week, mt.sort_order, a.sort_order, a.id
+                            ) ORDER BY a.day_of_week, public.meal_type_position(mt.id, t.user_id) NULLS LAST, a.sort_order, a.id
                         )
                         FROM meal_plan_template_assignments a
                         LEFT JOIN meal_types mt ON a.meal_type_id = mt.id
@@ -177,7 +177,7 @@ async function getMealPlanTemplateAssignments(templateId: any, userId: any) {
             LEFT JOIN meals m ON a.meal_id = m.id
             LEFT JOIN foods f ON a.food_id = f.id
             WHERE a.template_id = $1
-            ORDER BY a.day_of_week, mt.sort_order, a.sort_order, a.id
+            ORDER BY a.day_of_week, public.meal_type_position(mt.id, (SELECT tpl.user_id FROM meal_plan_templates tpl WHERE tpl.id = a.template_id)) NULLS LAST, a.sort_order, a.id
         `;
     const result = await client.query(query, [templateId]);
     return result.rows;
@@ -286,7 +286,7 @@ async function updateMealPlanTemplate(planId: any, planData: any) {
                                 'quantity', a.quantity,
                                 'unit', a.unit,
                                 'sort_order', a.sort_order
-                            ) ORDER BY a.day_of_week, mt.sort_order, a.sort_order, a.id
+                            ) ORDER BY a.day_of_week, public.meal_type_position(mt.id, t.user_id) NULLS LAST, a.sort_order, a.id
                         )
                         FROM meal_plan_template_assignments a
                         LEFT JOIN meal_types mt ON a.meal_type_id = mt.id
@@ -398,7 +398,7 @@ async function getActiveMealPlansForDate(userId: string, date: Date | string) {
                                 'quantity', a.quantity,
                                 'unit', a.unit,
                                 'sort_order', a.sort_order
-                            ) ORDER BY a.day_of_week, mt.sort_order, a.sort_order, a.id
+                            ) ORDER BY a.day_of_week, public.meal_type_position(mt.id, t.user_id) NULLS LAST, a.sort_order, a.id
                         )
                         FROM meal_plan_template_assignments a
                         LEFT JOIN meal_types mt ON a.meal_type_id = mt.id
@@ -450,7 +450,7 @@ async function getMealPlanTemplatesByMealId(mealId: any) {
                                 'quantity', a.quantity,
                                 'unit', a.unit,
                                 'sort_order', a.sort_order
-                            ) ORDER BY a.day_of_week, mt.sort_order, a.sort_order, a.id
+                            ) ORDER BY a.day_of_week, public.meal_type_position(mt.id, t.user_id) NULLS LAST, a.sort_order, a.id
                         )
                         FROM meal_plan_template_assignments a
                         LEFT JOIN meal_types mt ON a.meal_type_id = mt.id

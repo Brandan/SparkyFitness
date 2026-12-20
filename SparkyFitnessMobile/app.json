@@ -19,9 +19,10 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "enableMinifyInReleaseBuilds": false
           }
         }
       ],
@@ -41,16 +42,22 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#e2e2e2",
-          "imageWidth": 200,
+          "backgroundColor": "#F2F4F7",
+          "imageWidth": 240,
           "image": "./assets/images/splash.png",
           "dark": {
-            "backgroundColor": "#232323",
-            "image": "./assets/images/splash.png"
+            "backgroundColor": "#0C0E12",
+            "image": "./assets/images/splash-dark.png"
           }
         }
       ],
-      ["expo-notifications"],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icons/notification_icon_source.png",
+          "color": "#5087F7"
+        }
+      ],
       [
         "expo-navigation-bar",
         {
@@ -69,6 +76,6 @@
       },
       "APP_VARIANT": "production"
     },
-    "version": "1.12.1"
+    "version": "1.13.2"
   }
 }

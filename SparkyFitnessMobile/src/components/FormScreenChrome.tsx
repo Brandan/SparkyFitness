@@ -109,8 +109,8 @@ const FormScreenChrome: React.FC<FormScreenChromeProps> = ({
   footer,
   children,
 }) => {
-  const insets = useSafeAreaInsets();
   const usesNativeHeader = useNativeIOSHeadersActive();
+  const insets = useSafeAreaInsets();
 
   const saveItem: HeaderItem = {
     kind: 'primary',
@@ -127,12 +127,7 @@ const FormScreenChrome: React.FC<FormScreenChromeProps> = ({
   });
 
   return (
-    <View
-      className="flex-1 bg-background"
-      // An iOS sheet reports no top inset, so there only pushed screens get
-      // room for the status bar.
-      style={usesNativeHeader ? undefined : { paddingTop: insets.top }}
-    >
+    <View className="flex-1 bg-background">
       {header}
 
       <KeyboardAwareScrollView

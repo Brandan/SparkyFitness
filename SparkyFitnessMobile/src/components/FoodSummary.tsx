@@ -1,21 +1,37 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, type ViewInstance } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useCSSVariable } from 'uniwind';
-import type { PlannedMealItem } from '@workspace/shared';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
+import {
+  PLANNED_COLLAPSE_MS,
+  PLANNED_ENTER_MS,
+  type PlannedMealItem,
+} from '@workspace/shared';
 import type { FoodEntry } from '../types/foodEntries';
 import type { DailyGoals } from '../types/goals';
 import type { MealType } from '../types/mealTypes';
 import Icon from './Icon';
+import AnchoredMenu, {
+  measureAnchoredMenuTrigger,
+  type AnchoredMenuItem,
+  type AnchorRect,
+} from './AnchoredMenu';
+import SignedGap from './SignedGap';
 import { MEAL_CONFIG } from '../constants/meals';
-import SwipeableFoodRow from './SwipeableFoodRow';
+import SwipeableFoodRow, { type FoodRowSelection } from './SwipeableFoodRow';
 import {
   PlannedAddAllButton,
   PlannedMealRow,
   plannedKcal,
 } from './PlannedMealRows';
 import { useSetMealOrder } from '../hooks/usePlannedMeals';
+import { usePlannedActions } from '../hooks/usePlannedActions';
 import { buildMealRows, moveRow, type MealRow } from '../utils/mealRows';
 import {
   addPlannedOnlyGroups,
@@ -27,9 +43,20 @@ import {
   type MealGroup,
 } from '../utils/mealNutrition';
 import { useEnergyUnit } from '../hooks/useEnergyUnit';
+import { usePreferences } from '../hooks/usePreferences';
+import { formatTimeLabel } from '../utils/entryTimeDisplay';
 import { energyUnitLabel, roundedEnergy } from '../utils/energyUnit';
 
+/** Each action takes the meal it was chosen on; leave one out to hide it. */
+export interface MealMenuActions {
+  onCopyMeal?: (group: MealGroup) => void;
+  onCopyMealToFamily?: (group: MealGroup) => void;
+  onMoveMeal?: (group: MealGroup) => void;
+}
+
 interface FoodSummaryProps {
+  onAddToMeal?: (id: string) => void;
+  renderMealActions?: (group: MealGroup) => React.ReactNode;
   foodEntries: FoodEntry[];
   /** Planned items for the day; each shows inside its own meal's card. */
   planned?: { items: PlannedMealItem[]; date: string };
@@ -39,19 +66,33 @@ interface FoodSummaryProps {
   onAddFood?: () => void;
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
+  getRowSelection?: (entry: FoodEntry) => FoodRowSelection | undefined;
   onPressMealType?: (
     mealTypeId: string | null,
     mealTypeName: string,
     entries: FoodEntry[]
   ) => void;
+  /** Whole-meal actions offered in the menu on the meal's icon. */
+  mealActions?: MealMenuActions;
 }
 
+const MEAL_EMOJIS: Record<string, string> = {
+  breakfast: '☕',
+  lunch: '🥪',
+  snack: '🍏',
+  snacks: '🍏',
+  dinner: '🍽️',
+};
+
 interface MealSectionProps {
+  onAdd?: () => void;
+  actions?: React.ReactNode;
   group: MealGroup;
   plannedItems: PlannedMealItem[];
   plannedDate?: string;
   goals?: DailyGoals;
   calorieGoal?: number;
+  getRowSelection?: FoodSummaryProps['getRowSelection'];
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
   onPressMealType?: (
@@ -59,6 +100,7 @@ interface MealSectionProps {
     mealTypeName: string,
     entries: FoodEntry[]
   ) => void;
+  mealActions?: MealMenuActions;
 }
 
 const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
@@ -70,7 +112,7 @@ const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
       accessibilityLabel={t('foodSummary.tapToAddFood', {
         defaultValue: 'Tap to add food',
       })}
-      className="bg-surface rounded-xl p-4 mb-2 shadow-sm items-center py-6"
+      className="rounded-xl p-4 mb-2 items-center py-6 border border-dashed border-border-strong"
     >
       <Text className="text-text-muted text-base">
         {t('foodSummary.tapToAddFood', { defaultValue: 'Tap to add food' })}
@@ -83,14 +125,22 @@ const MealSection: React.FC<MealSectionProps> = ({
   group,
   plannedItems,
   plannedDate,
+  actions,
+  onAdd,
   goals,
   calorieGoal,
   onAdjustServing,
   onCopyEntry,
   onPressMealType,
-}) => {
+  getRowSelection,
+  mealActions,
+}: MealSectionProps) => {
   const { t } = useTranslation();
   const accentPrimary = useCSSVariable('--color-accent-primary') as string;
+
+  const emoji = group.isSystem
+    ? MEAL_EMOJIS[group.name.toLowerCase()]
+    : undefined;
 
   const label = getMealGroupLabel(group, t);
   // Single canonical MEAL_CONFIG lookup (read once, reuse both fields). A
@@ -102,6 +152,11 @@ const MealSection: React.FC<MealSectionProps> = ({
   const icon = systemConfig?.icon ?? 'meal-snack';
 
   const energyUnit = useEnergyUnit();
+  const { preferences } = usePreferences();
+  const startTime = formatTimeLabel(
+    group.defaultTime,
+    preferences?.time_format
+  );
   const totalCalories = calculateMealNutrition(group.entries).values.calories;
   const targetCalories = React.useMemo(
     () => getMealTargetCalories(group.name, group.isSystem, goals, calorieGoal),
@@ -116,15 +171,22 @@ const MealSection: React.FC<MealSectionProps> = ({
   // Logged and planned rows share one stored order, so a planned row can sit
   // between logged ones. Reorder mode moves a row up or down; only positions
   // change, never a time.
+  // Add and skip hold a planned row in place until the diary catches up.
+  const plannedActions = usePlannedActions({
+    date: plannedDate ?? '',
+    entries: group.entries,
+    plannedItems: plannedDate ? plannedItems : [],
+  });
   const rows = useMemo(
-    () => buildMealRows(group.entries, plannedDate ? plannedItems : []),
-    [group.entries, plannedItems, plannedDate]
+    () => buildMealRows(plannedActions.entries, plannedActions.plannedItems),
+    [plannedActions.entries, plannedActions.plannedItems]
   );
   const setOrder = useSetMealOrder(plannedDate ?? '');
   const canReorder =
     !!plannedDate &&
     !!group.mealTypeId &&
     rows.length > 1 &&
+    plannedActions.states.size === 0 &&
     rows.every((row) => row.orderRow !== null);
   const [reordering, setReordering] = useState(false);
   const signature = rows.map((row) => row.key).join(',');
@@ -175,9 +237,66 @@ const MealSection: React.FC<MealSectionProps> = ({
     );
   };
 
+  // Whole-meal actions. Reorder is this card's own; the rest come from the
+  // screen, and only for a real meal that has something logged (the synthetic
+  // "other" bucket and historical groups have no single meal type to act on).
+  const canActOnMeal =
+    !!group.mealTypeId &&
+    group.entries.length > 0 &&
+    group.name.toLowerCase() !== 'other';
+  const menuItems: AnchoredMenuItem[] = [];
+  if (canReorder && !reordering) {
+    menuItems.push({
+      key: 'reorder',
+      label: t('foodSummary.reorder', { defaultValue: 'Reorder' }),
+      icon: 'swap-vertical',
+      onPress: () => setReordering(true),
+    });
+  }
+  if (canActOnMeal && mealActions?.onCopyMeal) {
+    const onCopyMeal = mealActions.onCopyMeal;
+    menuItems.push({
+      key: 'copy',
+      label: t('foodSummary.copyToAnotherDay', {
+        defaultValue: 'Copy to another day…',
+      }),
+      icon: 'calendar',
+      onPress: () => onCopyMeal(group),
+    });
+  }
+  if (canActOnMeal && mealActions?.onCopyMealToFamily) {
+    const onCopyMealToFamily = mealActions.onCopyMealToFamily;
+    menuItems.push({
+      key: 'copy-family',
+      label: t('familyDiary.copyToFamily', { defaultValue: 'Copy to family' }),
+      icon: 'people',
+      onPress: () => onCopyMealToFamily(group),
+    });
+  }
+  if (canActOnMeal && mealActions?.onMoveMeal) {
+    const onMoveMeal = mealActions.onMoveMeal;
+    menuItems.push({
+      key: 'move',
+      label: t('diarySelection.moveMeal', { defaultValue: 'Move meal' }),
+      icon: 'swap-horizontal',
+      onPress: () => onMoveMeal(group),
+    });
+  }
+  const [menuAnchor, setMenuAnchor] = useState<AnchorRect | null>(null);
+  const menuTriggerRef = useRef<ViewInstance>(null);
+
+  const mealIcon = (
+    <View className="w-9 h-9 rounded-full bg-accent-primary/10 items-center justify-center">
+      {emoji ? (
+        <Text className="text-xl leading-none">{emoji}</Text>
+      ) : (
+        <Icon name={icon} size={18} color={accentPrimary} />
+      )}
+    </View>
+  );
+
   const headerContent = (
     <>
-      <Icon name={icon} size={18} color={accentPrimary} />
       <View className="flex-1">
         <Text
           className="text-base font-bold text-text-secondary"
@@ -185,29 +304,56 @@ const MealSection: React.FC<MealSectionProps> = ({
         >
           {label}
         </Text>
-        {showPlanned || showCalories ? (
+        {startTime && (
+          <Text className="text-xs text-text-muted">
+            {t('foodSummary.fromTime', {
+              defaultValue: 'from {{time}}',
+              time: startTime,
+            })}
+          </Text>
+        )}
+        {showCalories ? (
           <View className="flex-row flex-wrap items-center gap-2 mt-1">
-            {showPlanned && (
-              <Text className="text-xs text-text-muted font-semibold">
-                {t('foodSummary.plannedCalories', {
-                  defaultValue: '+{{calories}} planned',
-                  calories: roundedEnergy(plannedCalories, energyUnit),
-                })}
+            <View className="bg-accent-primary/5 rounded-full px-2.5 py-0.5">
+              <Text className="text-xs text-accent-primary font-semibold">
+                {roundedEnergy(totalCalories, energyUnit)}
+                {targetCalories > 0
+                  ? ` / ${roundedEnergy(targetCalories, energyUnit)}`
+                  : ''}{' '}
+                {energyUnitLabel(energyUnit, t)}
               </Text>
-            )}
-            {showCalories && (
-              <View className="bg-accent-primary/5 rounded-full px-2.5 py-0.5">
-                <Text className="text-xs text-accent-primary font-semibold">
-                  {roundedEnergy(totalCalories, energyUnit)}
-                  {targetCalories > 0
-                    ? ` / ${roundedEnergy(targetCalories, energyUnit)}`
-                    : ''}{' '}
-                  {energyUnitLabel(energyUnit, t)}
-                </Text>
-              </View>
+            </View>
+            {targetCalories > 0 && (
+              <SignedGap
+                className="text-xs"
+                delta={
+                  roundedEnergy(totalCalories, energyUnit) -
+                  roundedEnergy(targetCalories, energyUnit)
+                }
+              />
             )}
           </View>
         ) : null}
+        {showPlanned && (
+          <Text className="text-xs text-text-muted mt-1">
+            {t('foodSummary.plannedTotal', {
+              defaultValue: '{{total}} planned',
+              total: roundedEnergy(totalCalories + plannedCalories, energyUnit),
+            })}
+            {targetCalories > 0 && (
+              <>
+                {' '}
+                <SignedGap
+                  inParens
+                  delta={
+                    roundedEnergy(totalCalories + plannedCalories, energyUnit) -
+                    roundedEnergy(targetCalories, energyUnit)
+                  }
+                />
+              </>
+            )}
+          </Text>
+        )}
       </View>
       {canOpenDetail && !reordering && (
         <Icon name="chevron-forward" size={14} color={accentPrimary} />
@@ -215,37 +361,67 @@ const MealSection: React.FC<MealSectionProps> = ({
     </>
   );
 
-  const reorderButton = canReorder ? (
+  const doneButton = reordering ? (
     <Pressable
-      onPress={() => setReordering((value) => !value)}
+      onPress={() => setReordering(false)}
       accessibilityRole="button"
-      accessibilityLabel={
-        reordering
-          ? t('foodSummary.reorderDone', { defaultValue: 'Done' })
-          : t('foodSummary.reorderNamed', {
-              defaultValue: 'Reorder {{label}}',
-              label,
-            })
-      }
+      accessibilityLabel={t('foodSummary.reorderDone', {
+        defaultValue: 'Done',
+      })}
       className="min-h-11 justify-center px-2"
     >
       <Text className="text-sm font-semibold text-accent-primary">
-        {reordering
-          ? t('foodSummary.reorderDone', { defaultValue: 'Done' })
-          : t('foodSummary.reorder', { defaultValue: 'Reorder' })}
+        {t('foodSummary.reorderDone', { defaultValue: 'Done' })}
       </Text>
     </Pressable>
   ) : null;
 
   return (
-    <View className="bg-surface rounded-xl p-4 overflow-hidden shadow-sm">
-      <View className="flex-row items-center">
+    <View className="bg-surface rounded-xl px-4 py-2 shadow-sm relative">
+      <View className="flex-row items-center gap-2">
+        {menuItems.length > 0 ? (
+          <>
+            <View ref={menuTriggerRef} collapsable={false}>
+              <Pressable
+                onPress={() =>
+                  measureAnchoredMenuTrigger(
+                    menuTriggerRef.current,
+                    setMenuAnchor
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t('foodSummary.mealMenu', {
+                  defaultValue: 'More for {{label}}',
+                  label,
+                })}
+                hitSlop={4}
+                className="w-11 h-11 items-center justify-center"
+              >
+                {mealIcon}
+                <View className="absolute bottom-1 right-0.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-border bg-surface">
+                  <Icon name="chevron-down" size={8} color={accentPrimary} />
+                </View>
+              </Pressable>
+            </View>
+            <AnchoredMenu
+              visible={menuAnchor != null}
+              anchor={menuAnchor}
+              onClose={() => setMenuAnchor(null)}
+              minWidth={220}
+              items={menuItems}
+            />
+          </>
+        ) : (
+          <View className="w-11 h-11 items-center justify-center">
+            {mealIcon}
+          </View>
+        )}
         {canOpenDetail && !reordering ? (
           <Pressable
             onPress={() =>
               onPressMealType?.(group.mealTypeId, group.name, group.entries)
             }
-            className="flex-1 flex-row gap-2 mb-3 items-center"
+            className="flex-1 flex-row gap-2 items-center"
             accessibilityRole="button"
             accessibilityLabel={t('foodSummary.nutritionBreakdown', {
               defaultValue: '{{label}} nutrition breakdown',
@@ -255,85 +431,130 @@ const MealSection: React.FC<MealSectionProps> = ({
             {headerContent}
           </Pressable>
         ) : (
-          <View className="flex-1 flex-row gap-2 mb-3 items-center">
+          <View className="flex-1 flex-row gap-2 items-center">
             {headerContent}
           </View>
         )}
-        {reorderButton ? (
-          <View className="mb-3 ml-1">{reorderButton}</View>
-        ) : null}
-      </View>
-      {reordering
-        ? displayRows.map((row, index) => (
-            <View
-              key={row.key}
-              className="flex-row items-center gap-2 border-b border-border-subtle py-1"
-            >
-              <View className="flex-1">
-                <Text className="text-md text-text-primary" numberOfLines={1}>
-                  {row.name}
-                </Text>
-                {row.type === 'planned' ? (
-                  <Text className="text-xs font-semibold uppercase text-text-muted">
-                    {t('plannedMeals.title', { defaultValue: 'Planned' })}
-                  </Text>
-                ) : null}
-              </View>
-              <Pressable
-                onPress={() => move(index, -1)}
-                disabled={index === 0 || setOrder.isPending}
-                accessibilityRole="button"
-                accessibilityLabel={t('foodSummary.moveUp', {
-                  defaultValue: 'Move {{name}} up',
-                  name: row.name,
-                })}
-                className="h-11 w-11 items-center justify-center"
-                style={{ opacity: index === 0 ? 0.3 : 1 }}
-              >
-                <Icon name="chevron-up" size={18} color={accentPrimary} />
-              </Pressable>
-              <Pressable
-                onPress={() => move(index, 1)}
-                disabled={
-                  index === displayRows.length - 1 || setOrder.isPending
-                }
-                accessibilityRole="button"
-                accessibilityLabel={t('foodSummary.moveDown', {
-                  defaultValue: 'Move {{name}} down',
-                  name: row.name,
-                })}
-                className="h-11 w-11 items-center justify-center"
-                style={{ opacity: index === displayRows.length - 1 ? 0.3 : 1 }}
-              >
-                <Icon name="chevron-down" size={18} color={accentPrimary} />
-              </Pressable>
+        {doneButton}
+        {onAdd && !reordering && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              label + ', ' + t('diary.addFood', { defaultValue: 'Add Food' })
+            }
+            hitSlop={8}
+            onPress={onAdd}
+            className="w-11 h-11 items-center justify-center"
+          >
+            <View className="h-7 w-7 rounded-full bg-accent-primary/10 items-center justify-center">
+              <Icon name="add" size={19} color={accentPrimary} />
             </View>
-          ))
-        : displayRows.map((row) =>
-            row.type === 'logged' ? (
-              <SwipeableFoodRow
+          </Pressable>
+        )}
+      </View>
+      <View>
+        {reordering
+          ? displayRows.map((row, index) => (
+              <View
                 key={row.key}
-                entry={row.entry}
-                nutrition={calculateEntryNutrition(row.entry)}
-                onAdjustServing={onAdjustServing}
-                onCopy={onCopyEntry}
-              />
-            ) : (
-              <PlannedMealRow
-                key={row.key}
-                item={row.item}
-                date={plannedDate ?? ''}
-              />
-            )
-          )}
-      {plannedDate && !reordering ? (
-        <PlannedAddAllButton items={plannedItems} date={plannedDate} />
-      ) : null}
+                className="flex-row items-center gap-2 border-b border-border-subtle py-1"
+              >
+                <View className="flex-1">
+                  <Text className="text-md text-text-primary" numberOfLines={1}>
+                    {row.name}
+                  </Text>
+                  {row.type === 'planned' ? (
+                    <Text className="text-xs font-semibold uppercase text-text-muted">
+                      {t('plannedMeals.title', { defaultValue: 'Planned' })}
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  onPress={() => move(index, -1)}
+                  disabled={index === 0 || setOrder.isPending}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('foodSummary.moveUp', {
+                    defaultValue: 'Move {{name}} up',
+                    name: row.name,
+                  })}
+                  className="h-11 w-11 items-center justify-center"
+                  style={{ opacity: index === 0 ? 0.3 : 1 }}
+                >
+                  <Icon name="chevron-up" size={18} color={accentPrimary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => move(index, 1)}
+                  disabled={
+                    index === displayRows.length - 1 || setOrder.isPending
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t('foodSummary.moveDown', {
+                    defaultValue: 'Move {{name}} down',
+                    name: row.name,
+                  })}
+                  className="h-11 w-11 items-center justify-center"
+                  style={{
+                    opacity: index === displayRows.length - 1 ? 0.3 : 1,
+                  }}
+                >
+                  <Icon name="chevron-down" size={18} color={accentPrimary} />
+                </Pressable>
+              </View>
+            ))
+          : displayRows.map((row) => {
+              const rowState =
+                row.type === 'planned'
+                  ? plannedActions.states.get(row.key)
+                  : undefined;
+              // A confirmed skip leaves at once and fades out while the rows
+              // under it slide up.
+              if (rowState === 'collapsing') return null;
+              return (
+                <Animated.View
+                  key={row.key}
+                  layout={LinearTransition.duration(PLANNED_COLLAPSE_MS)}
+                  entering={
+                    rowState === 'entering'
+                      ? FadeIn.duration(PLANNED_ENTER_MS)
+                      : undefined
+                  }
+                  exiting={
+                    rowState === 'dimmed'
+                      ? FadeOut.duration(PLANNED_COLLAPSE_MS)
+                      : undefined
+                  }
+                >
+                  {row.type === 'logged' ? (
+                    <SwipeableFoodRow
+                      entry={row.entry}
+                      nutrition={calculateEntryNutrition(row.entry)}
+                      onAdjustServing={onAdjustServing}
+                      onCopy={onCopyEntry}
+                      selection={getRowSelection?.(row.entry)}
+                    />
+                  ) : (
+                    <PlannedMealRow
+                      item={row.item}
+                      date={plannedDate ?? ''}
+                      actions={plannedActions}
+                      state={rowState}
+                    />
+                  )}
+                </Animated.View>
+              );
+            })}
+        {plannedDate && !reordering ? (
+          <PlannedAddAllButton actions={plannedActions} />
+        ) : null}
+        {actions}
+      </View>
     </View>
   );
 };
 
 const FoodSummary: React.FC<FoodSummaryProps> = ({
+  renderMealActions,
+  onAddToMeal,
   foodEntries,
   planned,
   mealTypes,
@@ -343,20 +564,23 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
   onAdjustServing,
   onCopyEntry,
   onPressMealType,
+  getRowSelection,
+  mealActions,
 }) => {
   const plannedItems = planned?.items ?? [];
-  if (foodEntries.length === 0 && plannedItems.length === 0) {
-    return <EmptyState onAddFood={onAddFood} />;
-  }
 
-  // groupFoodEntriesByMealType only creates groups that have entries; a meal
-  // with only planned items gets an empty group so its items have a card.
+  // groupFoodEntriesByMealType only creates groups that have entries (plus the
+  // empty ones the timeline asks for); a meal with only planned items gets an
+  // empty group so its items have a card.
   const groups = addPlannedOnlyGroups(
-    groupFoodEntriesByMealType(foodEntries, mealTypes),
+    groupFoodEntriesByMealType(
+      foodEntries,
+      mealTypes,
+      Boolean(renderMealActions)
+    ),
     mealTypes,
     plannedItems
   );
-
   if (groups.length === 0) {
     return <EmptyState onAddFood={onAddFood} />;
   }
@@ -375,11 +599,21 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
             (item) => item.meal_type_id === group.mealTypeId
           )}
           plannedDate={planned?.date}
+          onAdd={
+            onAddToMeal &&
+            mealTypes.some((meal) => meal.id === group.mealTypeId) &&
+            group.mealTypeId
+              ? onAddToMeal.bind(null, group.mealTypeId)
+              : undefined
+          }
+          actions={renderMealActions?.(group)}
           goals={goals}
           calorieGoal={calorieGoal}
           onAdjustServing={onAdjustServing}
           onCopyEntry={onCopyEntry}
           onPressMealType={onPressMealType}
+          getRowSelection={getRowSelection}
+          mealActions={mealActions}
         />
       ))}
     </View>

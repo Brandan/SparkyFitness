@@ -68,6 +68,15 @@ def blank_png(out_path: Path, width: int, height: int) -> None:
     render(svg, out_path, width, height)
 
 
+def mobile_splash(mobile: Path) -> None:
+    """Launch screen mark: transparent, so the background color set on the
+    `expo-splash-screen` plugin in app.json (the app's own light/dark
+    background) shows through. Light and dark use the matching mark color."""
+    print("Mobile: launch screen mark (light + dark, transparent)")
+    render(icon_svg(1024, 1024, LIGHT, 0.8), mobile / "assets/images/splash.png", 1024, 1024)
+    render(icon_svg(1024, 1024, DARK, 0.8), mobile / "assets/images/splash-dark.png", 1024, 1024)
+
+
 def main() -> None:
     mobile = SOURCE_ROOT / "SparkyFitnessMobile"
     frontend = SOURCE_ROOT / "SparkyFitnessFrontend"
@@ -88,6 +97,8 @@ def main() -> None:
     print("Mobile: in-app logo (Onboarding / About)")
     render(icon_svg(1024, 1024, LIGHT, 0.8), mobile / "assets/images/logo.png", 1024, 1024)
     render(icon_svg(2048, 2048, LIGHT, 0.8), mobile / "assets/images/logo@2x.png", 2048, 2048)
+
+    mobile_splash(mobile)
 
     print("Mobile: Live Activity small icon")
     render(icon_svg(96, 96, LIGHT, 0.7), mobile / "assets/icons/live-activity-icon.png", 96, 96)

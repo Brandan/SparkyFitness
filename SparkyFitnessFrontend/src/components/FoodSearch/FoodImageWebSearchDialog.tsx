@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Loader2, Search } from 'lucide-react';
 import type { FoodImageSearchResult } from '@workspace/shared';
@@ -48,14 +48,16 @@ export function FoodImageWebSearchDialog({
 
   // Each opening starts from the food's current name, and searches it at once:
   // opening the dialog is the request to search.
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setDraft(initialQuery);
       setSubmitted(initialQuery.trim());
       setPickingUrl(null);
       setPickError(null);
     }
-  }, [open, initialQuery]);
+  }
 
   const search = useFoodImageSearch(open ? submitted : '');
   const download = useDownloadFoodImage();

@@ -7,6 +7,7 @@ import Toast from 'react-native-toast-message';
 import FoodFormScreen from '../../src/screens/FoodFormScreen';
 import type { FoodFormProps } from '../../src/components/FoodForm';
 import i18n, { initializeI18n } from '../../src/localization/i18n';
+import { catalogText } from '../helpers/catalogText';
 import { useMealTypes, usePreferences } from '../../src/hooks';
 import { useSaveFood } from '../../src/hooks/useSaveFood';
 import { useAddFoodEntry } from '../../src/hooks/useAddFoodEntry';
@@ -123,6 +124,39 @@ jest.mock('../../src/components/Icon', () => {
   return {
     __esModule: true,
     default: ({ name }: any) => <View testID={`icon-${name}`} />,
+  };
+});
+
+jest.mock('../../src/components/ActionSheet', () => {
+  const React = require('react');
+  const { View, Text, Pressable } = require('react-native');
+  return {
+    __esModule: true,
+    default: React.forwardRef(({ title, items }: any, ref: any) => {
+      const [open, setOpen] = React.useState(false);
+      React.useImperativeHandle(ref, () => ({
+        present: () => setOpen(true),
+        dismiss: () => setOpen(false),
+      }));
+      if (!open) return null;
+      return (
+        <View>
+          <Text>{title}</Text>
+          {items.map((item: any) => (
+            <Pressable
+              key={item.key}
+              testID={`action-sheet-${item.key}`}
+              onPress={() => {
+                setOpen(false);
+                item.onPress();
+              }}
+            >
+              <Text>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+    }),
   };
 });
 
@@ -305,12 +339,11 @@ function answerSyncPrompt(choice: 'keep' | 'update' = 'keep') {
         list.find((b) => b.text === text)?.onPress?.();
 
       if (title === 'Update past entries?') {
-        press(choice === 'update' ? 'Update' : "Don't Update");
+        press(choice === 'update' ? 'Yes' : 'No');
         return;
       }
-      if (title === 'Save nutrition' || title === 'Zapisz wartości odżywcze') {
-        press('Zaktualizuj istniejący');
-        press('Update existing');
+      if (title === i18n.t('foodFormPersistence.saveNutritionTitle')) {
+        press(i18n.t('foodFormPersistence.updateExisting'));
         return;
       }
       // Anything else: take the first non-cancel action so the flow proceeds.
@@ -343,6 +376,56 @@ describe('FoodFormScreen', () => {
     });
     expect(mockSaveFoodAsync).not.toHaveBeenCalled();
     expect(mockCreateVariant).not.toHaveBeenCalled();
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each(['FoodEntryAdd', 'FoodEntryView'] as const)(
+    'scans a label over the %s nutrition adjustment without saving',
+    (returnTo) => {
+      const params = {
+        mode: 'adjust-entry-nutrition',
+        returnTo,
+        returnKey: `${returnTo}-key`,
+        initialValues: { name: 'Unsaved provider food', calories: '0' },
+      };
+      const screen = renderScreen(params);
+
+      fireEvent.press(screen.getByText('Scan nutrition label'));
+
+      expect(navigation.navigate).toHaveBeenCalledWith('FoodScan', {
+        mode: 'capture-label',
+        returnKey: 'FoodForm-key',
+      });
+      expect(mockSaveFoodAsync).not.toHaveBeenCalled();
+      expect(mockCreateVariant).not.toHaveBeenCalled();
+      expect(mockAddEntry).not.toHaveBeenCalled();
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+    }
+  );
+
+  it('delivers a partial label scan to the current nutrition adjustment for review', () => {
+    const scan = {
+      result: { calories: 184, protein: 0, fat: null, serving_size: 100 },
+      nonce: 1,
+    };
+    renderScreen({
+      mode: 'adjust-entry-nutrition',
+      returnTo: 'FoodEntryAdd',
+      returnKey: 'FoodEntryAdd-key',
+      initialValues: {
+        name: 'Unsaved provider food',
+        brand: 'Unsaved brand',
+        calories: '0',
+        fat: '3',
+      },
+      pendingNutritionLabelScan: scan,
+    });
+
+    expect(mockFoodForm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ nutritionLabelScan: scan })
+    );
+    expect(mockSaveFoodAsync).not.toHaveBeenCalled();
+    expect(mockAddEntry).not.toHaveBeenCalled();
     expect(navigation.dispatch).not.toHaveBeenCalled();
   });
 
@@ -1493,7 +1576,7 @@ describe('FoodFormScreen', () => {
           onPress?: () => void;
         }[];
         const label =
-          title === 'Save nutrition' ? 'Update existing' : "Don't Update";
+          title === 'Save nutrition' ? 'Update saved serving' : 'No';
         list.find((b) => b.text === label)?.onPress?.();
       });
     const screen = renderScreen({
@@ -1566,9 +1649,9 @@ describe('FoodFormScreen', () => {
         }[];
         const label =
           title === 'Save nutrition'
-            ? 'Save as new'
+            ? 'Add as new serving'
             : title === 'Update past entries?'
-              ? "Don't Update"
+              ? 'No'
               : undefined;
         (label
           ? list.find((b) => b.text === label)
@@ -1603,6 +1686,7 @@ describe('FoodFormScreen', () => {
     });
     fireEvent.press(screen.getByText('Apply Equivalent Fixture'));
     fireEvent.press(screen.getByText('Save'));
+    fireEvent.press(await screen.findByText('Add as new serving'));
     await waitFor(() =>
       expect(mockToast.show).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2340,6 +2424,8 @@ describe('FoodFormScreen', () => {
 
     await waitFor(() => {
       expect(mockAddEntry).toHaveBeenCalledWith({
+        // No equivalent servings in this form, so the food may wait on the phone.
+        hasEquivalentServings: false,
         saveFoodPayload: expect.objectContaining({
           name: 'Custom Meal Food',
           brand: 'Brand Co',
@@ -2675,9 +2761,13 @@ describe('FoodFormScreen', () => {
     await waitFor(() => {
       // Second argument is the optional image payload — undefined when the
       // user added no photos, which keeps the request plain JSON.
+      // The last argument lets a plain food made for the library wait on the
+      // phone when the server cannot be reached.
       expect(mockSaveFoodAsync).toHaveBeenCalledWith(
         expect.objectContaining({ barcode: '0123456789012' }),
-        undefined
+        undefined,
+        undefined,
+        true
       );
     });
   });
@@ -3764,18 +3854,25 @@ describe('FoodFormScreen', () => {
     'uses the real EditFood save path for %s with %i changed equivalent rows',
     async (language, count) => {
       const normalizedLanguage = language as 'en' | 'pl';
-      const expected =
+      // Polish has three count forms; name the one each count must pick.
+      const pluralForm =
         normalizedLanguage === 'en'
-          ? count === 0
-            ? 'Saved'
-            : `Saved · ${count} equivalent ${count === 1 ? 'unit' : 'units'} updated`
-          : count === 0
-            ? 'Zapisano'
-            : count === 1
-              ? 'Zapisano · zaktualizowano 1 równoważną jednostkę'
-              : [2, 22].includes(count)
-                ? `Zapisano · zaktualizowano ${count} równoważne jednostki`
-                : `Zapisano · zaktualizowano ${count} równoważnych jednostek`;
+          ? count === 1
+            ? 'one'
+            : 'other'
+          : count === 1
+            ? 'one'
+            : [2, 22].includes(count)
+              ? 'few'
+              : 'many';
+      const expected =
+        count === 0
+          ? catalogText(normalizedLanguage, 'foodForm.saved')
+          : catalogText(
+              normalizedLanguage,
+              `foodForm.equivalentUnitsUpdated_${pluralForm}`,
+              { formattedCount: count }
+            );
       await act(async () => {
         await i18n.changeLanguage(normalizedLanguage);
       });
@@ -3788,6 +3885,9 @@ describe('FoodFormScreen', () => {
       await act(async () => {
         fireEvent.press(screen.getByText('Save'));
       });
+      if (count > 0) {
+        fireEvent.press(await screen.findByTestId('action-sheet-all'));
+      }
       await waitFor(() =>
         expect(mockToast.show).toHaveBeenCalledWith({
           type: 'success',

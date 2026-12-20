@@ -8,7 +8,9 @@ import {
   PlannedSubtotal,
 } from '../../pages/Diary/PlannedMealList';
 import PlannedItemEditDialog from '../../pages/Diary/PlannedItemEditDialog';
+import { usePlannedActions } from '../../hooks/Diary/usePlannedActions';
 import { renderWithClient } from '../test-utils';
+import { plannedRowKey as plannedRowKeyOf } from '@workspace/shared';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -106,14 +108,20 @@ const Harness = ({
   onOpenImages?: jest.Mock;
 }) => {
   const [editing, setEditing] = useState<PlannedMealItem | null>(null);
+  const actions = usePlannedActions({
+    selectedDate: '2026-10-24',
+    mealName: 'Breakfast',
+    entries: [],
+    plannedItems: items,
+  });
   return (
     <>
-      {items.map((planned) => (
+      {actions.plannedItems.map((planned) => (
         <PlannedMealRow
           key={planned.item_key}
           item={planned}
-          selectedDate="2026-10-24"
-          mealName="Breakfast"
+          actions={actions}
+          state={actions.states.get(plannedRowKeyOf(planned))}
           energyUnit="kcal"
           convertEnergy={convert}
           onOpenImages={onOpenImages}
@@ -140,14 +148,17 @@ const renderList = (
 ) => renderWithClient(<Harness items={items} onOpenImages={onOpenImages} />);
 
 // Add all sits in the meal header, next to Add Food, not in the list.
+const AddAllHarness = ({ items }: { items: PlannedMealItem[] }) => {
+  const actions = usePlannedActions({
+    selectedDate: '2026-10-24',
+    mealName: 'Breakfast',
+    entries: [],
+    plannedItems: items,
+  });
+  return <PlannedAddAllButton actions={actions} />;
+};
 const renderAddAll = (items: PlannedMealItem[] = [item]) =>
-  renderWithClient(
-    <PlannedAddAllButton
-      items={items}
-      selectedDate="2026-10-24"
-      mealName="Breakfast"
-    />
-  );
+  renderWithClient(<AddAllHarness items={items} />);
 
 describe('PlannedMealList', () => {
   beforeEach(() => {
@@ -427,5 +438,56 @@ describe('PlannedMealList', () => {
       })
     );
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps an added row in place, faded, with its buttons out of reach', async () => {
+    mockAdd.mockResolvedValue({
+      food_entry_ids: ['e1'],
+      food_entry_meal_ids: ['m1'],
+    });
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+
+    // The server has not sent the entry yet, so the row stays where it was.
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+    expect(screen.getByText('Eggs and sausage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to diary' })).toBeDisabled();
+  });
+
+  it('keeps a skipped row on screen, dimmed, while the server confirms', async () => {
+    let confirm: () => void = () => undefined;
+    mockSkip.mockReturnValue(
+      new Promise<void>((resolve) => {
+        confirm = resolve;
+      })
+    );
+    renderList();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Skip Eggs and sausage for this day',
+      })
+    );
+
+    expect(screen.getByText('Eggs and sausage')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Skip Eggs and sausage for this day' })
+    ).toBeDisabled();
+    confirm();
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+  });
+
+  it('puts the row back when an add fails', async () => {
+    mockAdd.mockRejectedValue(new Error('boom'));
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to diary' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Add to diary' })
+      ).not.toBeDisabled()
+    );
   });
 });

@@ -27,6 +27,11 @@ jest.mock('../../src/components/SwipeableFoodRow', () => {
 const mockSetOrder = jest.fn();
 jest.mock('../../src/hooks/usePlannedMeals', () => ({
   useSetMealOrder: () => ({ mutate: mockSetOrder, isPending: false }),
+  usePlannedMealMutations: () => ({
+    addPlannedMealAsync: jest.fn(),
+    skipPlannedMealAsync: jest.fn(),
+    restorePlannedMealAsync: jest.fn(),
+  }),
 }));
 
 jest.mock('../../src/components/PlannedMealRows', () => {
@@ -53,6 +58,10 @@ const planned = (name: string, meal_type_id: string, calories = 100) =>
     name,
     calories,
   }) as unknown as PlannedMealItem;
+
+jest.mock('../../src/hooks/usePreferences', () => ({
+  usePreferences: () => ({ preferences: { time_format: 'HH:mm' } }),
+}));
 
 const mealTypes: MealType[] = [
   {
@@ -284,7 +293,33 @@ describe('FoodSummary', () => {
       const rows = view.getAllByTestId('planned-rows');
       expect(rows.map((r) => r.props.children)).toEqual(['Cream', 'Salad']);
       // One per meal: Breakfast has Cream, Lunch has Salad.
-      expect(view.getAllByText('+100 planned')).toHaveLength(2);
+      expect(view.getAllByText('100 planned')).toHaveLength(2);
+    });
+
+    it("shows a meal's gap to its target and the total with the plan", () => {
+      const goals = { breakfast_percentage: 25 } as DailyGoals;
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('e1', 'sys-b', 'breakfast', {
+              calories: 300,
+              quantity: 1,
+              serving_size: 1,
+            }),
+          ]}
+          mealTypes={mealTypes}
+          goals={goals}
+          calorieGoal={2000}
+          planned={{
+            items: [planned('Cream', 'sys-b', 350)],
+            date: '2026-10-24',
+          }}
+        />
+      );
+
+      // 300 eaten of a 500 target is -200; with 350 planned it totals 650 (+150).
+      expect(view.getByText('\u2212200')).toBeTruthy();
+      expect(view.getByText('650 planned (+150)')).toBeTruthy();
     });
 
     it('gives a meal with only planned items its own card', () => {
@@ -381,6 +416,7 @@ describe('FoodSummary', () => {
           }}
         />
       );
+      fireEvent.press(view.getByLabelText('More for Breakfast'));
       fireEvent.press(view.getByText('Reorder'));
       fireEvent.press(view.getByLabelText('Move Oats down'));
       expect(mockSetOrder).toHaveBeenCalledWith(
@@ -408,7 +444,86 @@ describe('FoodSummary', () => {
           planned={{ items: [], date: '2026-10-24' }}
         />
       );
-      expect(view.queryByText('Reorder')).toBeNull();
+      expect(view.queryByLabelText('More for Breakfast')).toBeNull();
     });
+
+    it('shows Done while reordering and leaves the mode with it', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('a', 'sys-b', 'breakfast', { food_name: 'Oats' }),
+          ]}
+          mealTypes={mealTypes}
+          planned={{
+            items: [planned('Berries', 'sys-b')],
+            date: '2026-10-24',
+          }}
+        />
+      );
+      fireEvent.press(view.getByLabelText('More for Breakfast'));
+      fireEvent.press(view.getByText('Reorder'));
+      fireEvent.press(view.getByLabelText('Done'));
+      expect(view.queryByLabelText('Move Oats down')).toBeNull();
+    });
+  });
+
+  describe('meal menu on the icon', () => {
+    const logged = [entry('a', 'sys-b', 'breakfast', { food_name: 'Oats' })];
+
+    it('lists the meal actions the screen provides and runs them on that meal', () => {
+      const onCopyMeal = jest.fn();
+      const onCopyMealToFamily = jest.fn();
+      const onMoveMeal = jest.fn();
+      const view = render(
+        <FoodSummary
+          foodEntries={logged}
+          mealTypes={mealTypes}
+          mealActions={{ onCopyMeal, onCopyMealToFamily, onMoveMeal }}
+        />
+      );
+      fireEvent.press(view.getByLabelText('More for Breakfast'));
+      expect(view.getByText('Copy to family')).toBeTruthy();
+      expect(view.getByText('Move meal')).toBeTruthy();
+      fireEvent.press(view.getByText('Copy to another day…'));
+      expect(onCopyMeal).toHaveBeenCalledWith(
+        expect.objectContaining({ mealTypeId: 'sys-b' })
+      );
+    });
+
+    it('leaves out an action the screen does not provide', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={logged}
+          mealTypes={mealTypes}
+          mealActions={{ onCopyMeal: jest.fn() }}
+        />
+      );
+      fireEvent.press(view.getByLabelText('More for Breakfast'));
+      expect(view.queryByText('Copy to family')).toBeNull();
+      expect(view.queryByText('Move meal')).toBeNull();
+    });
+
+    it('is a plain icon, not a button, when the meal has nothing to offer', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={logged}
+          mealTypes={mealTypes}
+          mealActions={undefined}
+        />
+      );
+      expect(view.queryByLabelText('More for Breakfast')).toBeNull();
+    });
+  });
+
+  it("shows the meal type's start time under its name", () => {
+    const { getByText } = render(
+      <FoodSummary
+        foodEntries={[entry('e5', 'sys-b', 'breakfast')]}
+        mealTypes={mealTypes.map((mt) =>
+          mt.id === 'sys-b' ? { ...mt, default_time: '07:30:00' } : mt
+        )}
+      />
+    );
+    expect(getByText('from 07:30')).toBeTruthy();
   });
 });

@@ -17,7 +17,14 @@ import {
 } from '@/components/ui/popover';
 import { CalendarIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format, isToday, parse } from 'date-fns';
+import { format } from 'date-fns';
+import {
+  addDays as addCalendarDays,
+  dayToPickerDate,
+  pickMealTypeForTime,
+  todayInZone,
+  userHourMinute,
+} from '@workspace/shared';
 import {
   Select,
   SelectContent,
@@ -30,32 +37,33 @@ import { usePreferences } from '@/contexts/PreferencesContext';
 import { debug, info, warn } from '@/utils/logging';
 import { useMealTypes } from '@/hooks/Diary/useMealTypes';
 
+export type CopyQuickTarget = 'now' | 'today' | 'tomorrow';
+
 interface CopyFoodEntryDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onCopy: (targetDate: string, targetMealType: string) => void;
+  /** `quickTarget` is the quick choice behind the date, if one was used. */
+  onCopy: (
+    targetDate: string,
+    targetMealType: string,
+    quickTarget: CopyQuickTarget | null
+  ) => void;
   sourceMealType: string;
-  // Set when copying one logged food or meal rather than a whole meal or day.
-  // The dialog then opens on the item's own day (`initialDate`, yyyy-MM-dd) and
-  // meal, so a single click copies it again in place.
-  itemName?: string;
-  initialDate?: string;
+  /** Set when copying one food instead of a whole meal or day. */
+  foodName?: string;
 }
-
-const dayToDate = (day: string) => parse(day, 'yyyy-MM-dd', new Date());
 
 const CopyFoodEntryDialog = ({
   isOpen,
   onClose,
   onCopy,
   sourceMealType,
-  itemName,
-  initialDate,
+  foodName,
 }: CopyFoodEntryDialogProps) => {
   const { t } = useTranslation();
-  const { formatDateInUserTimezone, loggingLevel } = usePreferences();
+  const { formatDateInUserTimezone, loggingLevel, timezone } = usePreferences();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    initialDate ? dayToDate(initialDate) : new Date()
+    new Date()
   );
   const [selectedMealType, setSelectedMealType] =
     useState<string>(sourceMealType);
@@ -63,7 +71,38 @@ const CopyFoodEntryDialog = ({
   const { data: availableMealTypes } = useMealTypes();
 
   const isAllDayCopy = sourceMealType === 'all';
-  const isItemCopy = itemName !== undefined;
+  const isSingleFood = foodName !== undefined;
+  const [quickTarget, setQuickTarget] = useState<CopyQuickTarget | null>(null);
+  // Now logs a single food at the current time. Copying a meal or a day keeps
+  // each entry's own time, so those get Today and Tomorrow only.
+  const quickTargets: CopyQuickTarget[] = isSingleFood
+    ? ['now', 'today', 'tomorrow']
+    : ['today', 'tomorrow'];
+
+  const applyQuickTarget = (target: CopyQuickTarget) => {
+    // The picker shows the same preference-timezone day the copy submits.
+    const today = todayInZone(timezone);
+    setSelectedDate(
+      dayToPickerDate(target === 'tomorrow' ? addCalendarDays(today, 1) : today)
+    );
+    // Now also picks the meal for the current time of day; Today and Tomorrow
+    // keep the meal already chosen.
+    if (target === 'now') {
+      const mealType = pickMealTypeForTime(
+        availableMealTypes ?? [],
+        userHourMinute(timezone)
+      );
+      if (mealType) setSelectedMealType(mealType.name);
+    }
+    setQuickTarget(target);
+  };
+
+  const quickTargetLabel = (target: CopyQuickTarget) => {
+    if (target === 'now') return t('copyFoodEntryDialog.quick.now', 'Now');
+    if (target === 'today')
+      return t('copyFoodEntryDialog.quick.today', 'Today');
+    return t('copyFoodEntryDialog.quick.tomorrow', 'Tomorrow');
+  };
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
@@ -71,21 +110,25 @@ const CopyFoodEntryDialog = ({
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setSelectedMealType(sourceMealType);
-      if (initialDate) setSelectedDate(dayToDate(initialDate));
+      setQuickTarget(null);
     }
   }
 
   const handleCopyClick = () => {
     if (selectedDate) {
-      const formattedDate = formatDateInUserTimezone(
-        selectedDate,
-        'yyyy-MM-dd'
-      );
+      // Quick targets resolve against the preference timezone's calendar day,
+      // so a browser in another zone (or a DST change) can't shift them.
+      const formattedDate = quickTarget
+        ? addCalendarDays(
+            todayInZone(timezone),
+            quickTarget === 'tomorrow' ? 1 : 0
+          )
+        : formatDateInUserTimezone(selectedDate, 'yyyy-MM-dd');
       info(
         loggingLevel,
         `Attempting to copy to date: ${formattedDate}, meal type: ${selectedMealType}`
       );
-      onCopy(formattedDate, selectedMealType);
+      onCopy(formattedDate, selectedMealType, quickTarget);
       onClose();
     } else {
       warn(loggingLevel, 'No date selected for copying.');
@@ -106,19 +149,19 @@ const CopyFoodEntryDialog = ({
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>
-            {isItemCopy
-              ? t('copyFoodEntryDialog.titleItem', 'Copy {{name}}', {
-                  name: itemName,
+            {isSingleFood
+              ? t('copyFoodEntryDialog.titleFood', 'Copy {{food}}', {
+                  food: foodName,
                 })
               : isAllDayCopy
                 ? t('copyFoodEntryDialog.titleAll', 'Copy Entire Day')
                 : t('copyFoodEntryDialog.title', 'Copy Food Entries')}
           </DialogTitle>
           <DialogDescription>
-            {isItemCopy
+            {isSingleFood
               ? t(
-                  'copyFoodEntryDialog.descriptionItem',
-                  'Pick the day and meal for the copy.'
+                  'copyFoodEntryDialog.descriptionFood',
+                  'Log this food again now, or pick a date and meal type.'
                 )
               : isAllDayCopy
                 ? t(
@@ -133,48 +176,57 @@ const CopyFoodEntryDialog = ({
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-4 items-center gap-4">
+            <Label className="text-right">
+              {t('copyFoodEntryDialog.copyTo', 'Copy to')}
+            </Label>
+            <div className="col-span-3 flex flex-wrap gap-2">
+              {quickTargets.map((target) => (
+                <Button
+                  key={target}
+                  type="button"
+                  size="sm"
+                  variant={quickTarget === target ? 'default' : 'outline'}
+                  aria-pressed={quickTarget === target}
+                  onClick={() => applyQuickTarget(target)}
+                >
+                  {quickTargetLabel(target)}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="targetDate" className="text-right">
               {t('copyFoodEntryDialog.targetDate', 'Target Date')}
             </Label>
-            <div className="col-span-3 flex items-center gap-2">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={'outline'}
-                    className={cn(
-                      'flex-1 justify-start text-left font-normal',
-                      !selectedDate && 'text-muted-foreground'
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {selectedDate ? (
-                      <span>{format(selectedDate, 'PPP')}</span>
-                    ) : (
-                      <span>{t('common.pickADate', 'Pick a date')}</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={(date) => {
-                      setSelectedDate(date);
-                      debug(loggingLevel, 'Selected date in dialog:', date);
-                    }}
-                  />
-                </PopoverContent>
-              </Popover>
-              {isItemCopy && !(selectedDate && isToday(selectedDate)) && (
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setSelectedDate(new Date())}
+                  variant={'outline'}
+                  className={cn(
+                    'col-span-3 justify-start text-left font-normal',
+                    !selectedDate && 'text-muted-foreground'
+                  )}
                 >
-                  {t('common.today', 'Today')}
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {selectedDate ? (
+                    <span>{format(selectedDate, 'PPP')}</span>
+                  ) : (
+                    <span>{t('common.pickADate', 'Pick a date')}</span>
+                  )}
                 </Button>
-              )}
-            </div>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={(date) => {
+                    setSelectedDate(date);
+                    setQuickTarget(null);
+                    debug(loggingLevel, 'Selected date in dialog:', date);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
           {!isAllDayCopy && (
             <div className="grid grid-cols-4 items-center gap-4">
@@ -216,11 +268,7 @@ const CopyFoodEntryDialog = ({
           <Button variant="outline" onClick={onClose}>
             {t('common.cancel', 'Cancel')}
           </Button>
-          <Button
-            onClick={handleCopyClick}
-            disabled={!selectedDate}
-            autoFocus={isItemCopy}
-          >
+          <Button onClick={handleCopyClick} disabled={!selectedDate}>
             {t('copyFoodEntryDialog.copyButton', 'Copy')}
           </Button>
         </DialogFooter>

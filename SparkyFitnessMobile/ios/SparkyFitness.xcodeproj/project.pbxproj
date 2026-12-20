@@ -7,28 +7,37 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00100FFBD2B950D88653CDA5 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BFC9B9A6CCCDC045B300C5F /* ExpoModulesProvider.swift */; };
+		042CFFBA09764728A0CA3E41 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E8D840C26E5945FBBDB6083F /* InfoPlist.strings */; };
+		097205C3C2EBC4E0CB4B2E9F /* libPods-ExpoWidgetsTarget.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7A291F6FF07076904AE11C88 /* libPods-ExpoWidgetsTarget.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		188428F2C421418BB4B3F40D /* index.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4823FFFCCA0B4288B790CDCF /* index.swift */; };
-		3B3615716FBB179FBA41AA5C /* libPods-SparkyFitness.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B0D21224C270B0DF8BBA9BB1 /* libPods-SparkyFitness.a */; };
+		2201FC0AF4300C93F56D2EED /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2FEB23AD40380C9A19E5A70A /* PrivacyInfo.xcprivacy */; };
+		25C0DA49DEE74BFE87B24773 /* ShortcutProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C560F4C84D4CB78958FCD9 /* ShortcutProvider.swift */; };
+		3363784254E9459E85CE2A19 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2B65BEA41E664C01A6DF30AD /* InfoPlist.strings */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		4A8A91E3E8DF4EAFB3F9B8BD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6F7CE946860946ADB97F9FCF /* InfoPlist.strings */; };
-		4DEEED62364870FB4FAABDC0 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA7D6D3714FA16EA154749C /* ExpoModulesProvider.swift */; };
-		5619D669F18F841431A10340 /* libPods-ExpoWidgetsTarget.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 30EB9A763913337F45EB9FCB /* libPods-ExpoWidgetsTarget.a */; };
-		5E9777CE3A6294CA776A8F05 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4BC619B8A9959AB68EE7038E /* PrivacyInfo.xcprivacy */; };
-		6200B9E5FB2A4E208CAA4A78 /* ShortcutIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35796DDF97CB49E09844F9A2 /* ShortcutIntents.swift */; };
-		65663F70E79E8AC295BF83A5 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF29AE2F59873E9994D9C54D /* ExpoModulesProvider.swift */; };
-		7534AD5A92127CC4A37FE064 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4BC619B8A9959AB68EE7038E /* PrivacyInfo.xcprivacy */; };
-		78D1602C883D4270BE680BDD /* appicon.icon in Resources */ = {isa = PBXBuildFile; fileRef = FDA5B522D3BE4E65B3E618F4 /* appicon.icon */; };
-		8DEC4FAC9FA44A44BD549A8A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F6F735D84E694004A8E5EE38 /* InfoPlist.strings */; };
-		91FB85C377F948E8A6C63D81 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B38AC81B431244DEA256A68E /* InfoPlist.strings */; };
-		AE49AE244E56416FB859F8DE /* ShortcutProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E02E54366C4A729F946CA2 /* ShortcutProvider.swift */; };
-		B6F805A7E0E94BC1B9074E67 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 502599D4C5384CD3960FF4F5 /* InfoPlist.strings */; };
+		421C840122DD4741B48092BA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6C1E0833B3BE4EDA9B877104 /* InfoPlist.strings */; };
+		5FCBDF3216724A909AB542AA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 69C0997F7D234A329DE8AE84 /* InfoPlist.strings */; };
+		669CB0E57F5146FEA09A76B3 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D9FA8E9D62BB4C62902A78FF /* InfoPlist.strings */; };
+		6748A9841D76490290931F1E /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6D4FF2516CA94582AFDB9C8D /* InfoPlist.strings */; };
+		7F1992F46FBB4FD59B81BDA2 /* appicon.icon in Resources */ = {isa = PBXBuildFile; fileRef = ACA084A76B094D2F84909EA8 /* appicon.icon */; };
+		8958E5B1E49191D5B7EF6D05 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C8156F33BE9F01021FFA88 /* ExpoModulesProvider.swift */; };
+		9264ED7A3B6A409BBABFEED9 /* ClientCertificateIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC030F5A71624F599F4E9694 /* ClientCertificateIdentity.swift */; };
+		99EAF767B44C49B79FF38ED3 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 83A022C091164318A95D0B0F /* InfoPlist.strings */; };
+		9EC4A4F972004C45B6F155C3 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E3EA82B33E77426AA262C633 /* InfoPlist.strings */; };
+		A1BF55B9DA01450A8B3B68C3 /* index.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E68F94385B42FEBEA25DFE /* index.swift */; };
+		A28BEA7A0AB04D288C431A69 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 517E0FBF5AC940C897864EE0 /* InfoPlist.strings */; };
+		A76C1701A9F94A969EBF88C6 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 7C5D37E9244E4F899431AE02 /* InfoPlist.strings */; };
+		ABF6D65D505B4294A08DEE32 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8A90A410A3844089BC094C84 /* InfoPlist.strings */; };
+		AC78817CE4014EB7945B0DDB /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 1C5B20AEC7F3469BBC3340C1 /* InfoPlist.strings */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		CB2EE125007F4824A2C427F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D836E6CFE314ECE9D322345 /* SceneDelegate.swift */; };
-		DE3B248F96404D67A4ADD23A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B4F57AC5F5F94CBF96B02CFA /* InfoPlist.strings */; };
-		E0D08AD91C5F474C89A7CABE /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CE281BAA0F97499FA3A46E71 /* ExpoWidgetsTarget.appex */; };
+		BFA8ED083EF8222D2FFF086C /* libPods-SparkyFitness.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9A44E2441417F594423FD744 /* libPods-SparkyFitness.a */; };
+		C47B430EAFB94B5FAFB8DE4A /* ShortcutIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242704EEA364474F883659B5 /* ShortcutIntents.swift */; };
+		CCED661658F148BA870A1395 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4B5EEFEE281541DAB01B980E /* InfoPlist.strings */; };
+		DF646D9A781F46AF93182971 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 357F8431167448B5B54D7FC5 /* ExpoWidgetsTarget.appex */; };
+		EF4AAF3EC74E0EE7725F7885 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2FEB23AD40380C9A19E5A70A /* PrivacyInfo.xcprivacy */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
-		FAD6310D4054417E99DAB20A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B6031EE06E6543A4B6619F3A /* InfoPlist.strings */; };
+		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
+		FC59E5C3ADA5424F91347F50 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3F82CB4D2AB9488C88ACD535 /* InfoPlist.strings */; };
 		XX06F64D8D698A9DD16B2AXX /* SparkyFitnessWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = XXE42A1828A7B00462941EXX /* SparkyFitnessWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		XX0F1C2568540AC16246F4XX /* CalorieTracker.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = XX07C59220CDFD09397445XX /* CalorieTracker.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		XX12B55A1EDABF083C3B51XX /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = XX470101BAEB8E0BBC8B0DXX /* WidgetKit.framework */; };
@@ -41,11 +50,11 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		DB105744FCE94DCFB4FE6327 /* PBXContainerItemProxy */ = {
+		89619740DF74492C8BB1D7A4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 521162ADD95246F6886700D7;
+			remoteGlobalIDString = 3262D66FF3264143B2FF19EE;
 			remoteInfo = ExpoWidgetsTarget;
 		};
 		XX043BBCA8989DC112E660XX /* PBXContainerItemProxy */ = {
@@ -72,13 +81,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		89CE66FB706848F3916D550A /* Embed Foundation Extensions */ = {
+		F9343995AF3A437E93321B3C /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				E0D08AD91C5F474C89A7CABE /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */,
+				DF646D9A781F46AF93182971 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */,
 				XX0F1C2568540AC16246F4XX /* CalorieTracker.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -109,37 +118,47 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		11BC8BEF8FC04B45B9014140 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* SparkyFitness.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; fileEncoding = 4; includeInIndex = 0; path = SparkyFitness.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = SparkyFitness/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = SparkyFitness/Info.plist; sourceTree = "<group>"; };
-		30EB9A763913337F45EB9FCB /* libPods-ExpoWidgetsTarget.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ExpoWidgetsTarget.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		35796DDF97CB49E09844F9A2 /* ShortcutIntents.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShortcutIntents.swift; path = SparkyFitness/ShortcutIntents.swift; sourceTree = "<group>"; };
-		3D836E6CFE314ECE9D322345 /* SceneDelegate.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = SparkyFitness/SceneDelegate.swift; sourceTree = "<group>"; };
-		4823FFFCCA0B4288B790CDCF /* index.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = index.swift; path = index.swift; sourceTree = "<group>"; };
-		4BC619B8A9959AB68EE7038E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = SparkyFitness/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		502599D4C5384CD3960FF4F5 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		6F7CE946860946ADB97F9FCF /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = hu.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		9E3AA5651E6DDA1F1569C3D8 /* Pods-ExpoWidgetsTarget.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.release.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.release.xcconfig"; sourceTree = "<group>"; };
+		1C5B20AEC7F3469BBC3340C1 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		242704EEA364474F883659B5 /* ShortcutIntents.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShortcutIntents.swift; path = SparkyFitness/ShortcutIntents.swift; sourceTree = "<group>"; };
+		2B65BEA41E664C01A6DF30AD /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		2FEB23AD40380C9A19E5A70A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = SparkyFitness/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		357F8431167448B5B54D7FC5 /* ExpoWidgetsTarget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = ExpoWidgetsTarget.appex; path = ExpoWidgetsTarget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		35E68F94385B42FEBEA25DFE /* index.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = index.swift; path = index.swift; sourceTree = "<group>"; };
+		3F82CB4D2AB9488C88ACD535 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4B5EEFEE281541DAB01B980E /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = nl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4CF38D5F2F4E0EA41DDCC462 /* Pods-SparkyFitness.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkyFitness.release.xcconfig"; path = "Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness.release.xcconfig"; sourceTree = "<group>"; };
+		50C560F4C84D4CB78958FCD9 /* ShortcutProvider.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShortcutProvider.swift; path = SparkyFitness/ShortcutProvider.swift; sourceTree = "<group>"; };
+		517E0FBF5AC940C897864EE0 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = hu.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		53A30EC6104A8D7CC2CAE1AB /* Pods-SparkyFitness.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkyFitness.debug.xcconfig"; path = "Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness.debug.xcconfig"; sourceTree = "<group>"; };
+		5BFC9B9A6CCCDC045B300C5F /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-SparkyFitness/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		69C0997F7D234A329DE8AE84 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6A309FFBF3269E73C58FFDF8 /* Pods-ExpoWidgetsTarget.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.debug.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.debug.xcconfig"; sourceTree = "<group>"; };
+		6C1E0833B3BE4EDA9B877104 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "yue-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6D4FF2516CA94582AFDB9C8D /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		789ED126845E4F5D83CAB655 /* ExpoWidgetsLayoutRegistry.config.json */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsLayoutRegistry.config.json; path = ExpoWidgetsLayoutRegistry.config.json; sourceTree = "<group>"; };
+		79C8156F33BE9F01021FFA88 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		7A291F6FF07076904AE11C88 /* libPods-ExpoWidgetsTarget.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ExpoWidgetsTarget.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C5D37E9244E4F899431AE02 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		83A022C091164318A95D0B0F /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		8A90A410A3844089BC094C84 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		9A44E2441417F594423FD744 /* libPods-SparkyFitness.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SparkyFitness.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = SparkyFitness/SplashScreen.storyboard; sourceTree = "<group>"; };
-		B0D21224C270B0DF8BBA9BB1 /* libPods-SparkyFitness.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SparkyFitness.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		B38AC81B431244DEA256A68E /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		B4F57AC5F5F94CBF96B02CFA /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		B6031EE06E6543A4B6619F3A /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		BA47460528E049C3804B34E7 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
+		ACA084A76B094D2F84909EA8 /* appicon.icon */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = appicon.icon; path = SparkyFitness/appicon.icon; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		BF29AE2F59873E9994D9C54D /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		C26E92ED8D88070A668818E2 /* Pods-ExpoWidgetsTarget.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.debug.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.debug.xcconfig"; sourceTree = "<group>"; };
-		CDA7D6D3714FA16EA154749C /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-SparkyFitness/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		CE281BAA0F97499FA3A46E71 /* ExpoWidgetsTarget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = ExpoWidgetsTarget.appex; path = ExpoWidgetsTarget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		DDBC0C5F057813CADEB13C60 /* Pods-SparkyFitness.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkyFitness.debug.xcconfig"; path = "Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness.debug.xcconfig"; sourceTree = "<group>"; };
-		EA3A65C8C23841DD858C7F2F /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
+		BC030F5A71624F599F4E9694 /* ClientCertificateIdentity.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ClientCertificateIdentity.swift; path = SparkyFitness/ClientCertificateIdentity.swift; sourceTree = "<group>"; };
+		BDC1FAA16CCA5B5C388A37C1 /* Pods-ExpoWidgetsTarget.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.release.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.release.xcconfig"; sourceTree = "<group>"; };
+		C52EACF69B1245B7B51753A0 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
+		D9FA8E9D62BB4C62902A78FF /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		E3EA82B33E77426AA262C633 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		E8D840C26E5945FBBDB6083F /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = pl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = undefined; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		EDBDBF898AC3487EF6F8326E /* Pods-SparkyFitness.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkyFitness.release.xcconfig"; path = "Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness.release.xcconfig"; sourceTree = "<group>"; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = SparkyFitness/AppDelegate.swift; sourceTree = "<group>"; };
+		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = SparkyFitness/SceneDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* SparkyFitness-Bridging-Header.h */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.c.h; name = "SparkyFitness-Bridging-Header.h"; path = "SparkyFitness/SparkyFitness-Bridging-Header.h"; sourceTree = "<group>"; };
-		F1E02E54366C4A729F946CA2 /* ShortcutProvider.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShortcutProvider.swift; path = SparkyFitness/ShortcutProvider.swift; sourceTree = "<group>"; };
-		F6F735D84E694004A8E5EE38 /* InfoPlist.strings */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		FDA5B522D3BE4E65B3E618F4 /* appicon.icon */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = appicon.icon; path = SparkyFitness/appicon.icon; sourceTree = "<group>"; };
 		XX07C59220CDFD09397445XX /* CalorieTracker.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = 4; includeInIndex = 0; path = CalorieTracker.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		XX25618E1DD8DBE274BF01XX /* SparkyFitnessWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = 4; includeInIndex = 0; path = SparkyFitnessWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		XX470101BAEB8E0BBC8B0DXX /* WidgetKit.framework */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = undefined; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
@@ -220,15 +239,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3B3615716FBB179FBA41AA5C /* libPods-SparkyFitness.a in Frameworks */,
+				BFA8ED083EF8222D2FFF086C /* libPods-SparkyFitness.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7CAF8D98BBE541739BCE0B73 /* Frameworks */ = {
+		5BD164DAF94B4217BBC993D4 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5619D669F18F841431A10340 /* libPods-ExpoWidgetsTarget.a in Frameworks */,
+				097205C3C2EBC4E0CB4B2E9F /* libPods-ExpoWidgetsTarget.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,20 +274,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		01A593EEAF0B443DFD58D382 /* ExpoWidgetsTarget */ = {
+		0235BDC3D62A4D9CB85CA859 /* pl.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				BF29AE2F59873E9994D9C54D /* ExpoModulesProvider.swift */,
+				E8D840C26E5945FBBDB6083F /* InfoPlist.strings */,
 			);
-			name = ExpoWidgetsTarget;
+			name = pl.lproj;
+			path = "";
 			sourceTree = "<group>";
 		};
-		094A18EA48CB467CB0CC74D5 /* hu.lproj */ = {
+		04C789E22D804CD1AA4B3F22 /* nl.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				6F7CE946860946ADB97F9FCF /* InfoPlist.strings */,
+				4B5EEFEE281541DAB01B980E /* InfoPlist.strings */,
 			);
-			name = hu.lproj;
+			name = nl.lproj;
 			path = "";
 			sourceTree = "<group>";
 		};
@@ -276,44 +296,36 @@
 			isa = PBXGroup;
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
+				F11748432D0307B40044C1D9 /* SceneDelegate.swift */,
 				F11748442D0722820044C1D9 /* SparkyFitness-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				FDA5B522D3BE4E65B3E618F4 /* appicon.icon */,
-				3D836E6CFE314ECE9D322345 /* SceneDelegate.swift */,
-				35796DDF97CB49E09844F9A2 /* ShortcutIntents.swift */,
-				F1E02E54366C4A729F946CA2 /* ShortcutProvider.swift */,
-				4BC619B8A9959AB68EE7038E /* PrivacyInfo.xcprivacy */,
+				ACA084A76B094D2F84909EA8 /* appicon.icon */,
+				242704EEA364474F883659B5 /* ShortcutIntents.swift */,
+				50C560F4C84D4CB78958FCD9 /* ShortcutProvider.swift */,
+				BC030F5A71624F599F4E9694 /* ClientCertificateIdentity.swift */,
+				2FEB23AD40380C9A19E5A70A /* PrivacyInfo.xcprivacy */,
 			);
 			name = SparkyFitness;
 			sourceTree = "<group>";
 		};
-		16EAA24881C84DDCBBEA94D6 /* de.lproj */ = {
+		20A9F53D33E74040AA3A6C8F /* hu.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				502599D4C5384CD3960FF4F5 /* InfoPlist.strings */,
+				517E0FBF5AC940C897864EE0 /* InfoPlist.strings */,
 			);
-			name = de.lproj;
+			name = hu.lproj;
 			path = "";
 			sourceTree = "<group>";
 		};
-		1E3F3AEF76FC439F9CF9371C /* es.lproj */ = {
+		2CDA056724FA40A8943EA201 /* zh-Hant.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				F6F735D84E694004A8E5EE38 /* InfoPlist.strings */,
+				69C0997F7D234A329DE8AE84 /* InfoPlist.strings */,
 			);
-			name = es.lproj;
-			path = "";
-			sourceTree = "<group>";
-		};
-		255D8A0FB9F149588659E85A /* en.lproj */ = {
-			isa = PBXGroup;
-			children = (
-				B4F57AC5F5F94CBF96B02CFA /* InfoPlist.strings */,
-			);
-			name = en.lproj;
+			name = "zh-Hant.lproj";
 			path = "";
 			sourceTree = "<group>";
 		};
@@ -325,31 +337,94 @@
 				XX4DFF38D47332D6BF0183XX /* SwiftUI.framework */,
 				XXCAF23C3FC41F82140FA1XX /* ActivityKit.framework */,
 				XXA12889081EB894481655XX /* AppIntents.framework */,
-				30EB9A763913337F45EB9FCB /* libPods-ExpoWidgetsTarget.a */,
-				B0D21224C270B0DF8BBA9BB1 /* libPods-SparkyFitness.a */,
+				7A291F6FF07076904AE11C88 /* libPods-ExpoWidgetsTarget.a */,
+				9A44E2441417F594423FD744 /* libPods-SparkyFitness.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		452B717BAB945F2ED0BBE117 /* ExpoModulesProviders */ = {
+		3256507553662F0D352537C0 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				01A593EEAF0B443DFD58D382 /* ExpoWidgetsTarget */,
-				88D388E18B4669CAE53DE0A0 /* SparkyFitness */,
+				6A309FFBF3269E73C58FFDF8 /* Pods-ExpoWidgetsTarget.debug.xcconfig */,
+				BDC1FAA16CCA5B5C388A37C1 /* Pods-ExpoWidgetsTarget.release.xcconfig */,
+				53A30EC6104A8D7CC2CAE1AB /* Pods-SparkyFitness.debug.xcconfig */,
+				4CF38D5F2F4E0EA41DDCC462 /* Pods-SparkyFitness.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		397359E417634E518C5AEBCB /* es.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				6D4FF2516CA94582AFDB9C8D /* InfoPlist.strings */,
+			);
+			name = es.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		3C6668167787431484A4080B /* fr.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				7C5D37E9244E4F899431AE02 /* InfoPlist.strings */,
+			);
+			name = fr.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		489CF149D5034AF2AA3B7D79 /* ru.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				E3EA82B33E77426AA262C633 /* InfoPlist.strings */,
+			);
+			name = ru.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		56EC552C7C3369D1A0CFE326 /* ExpoModulesProviders */ = {
+			isa = PBXGroup;
+			children = (
+				D0F6B49111658751554C95E5 /* ExpoWidgetsTarget */,
+				BC94C89730A2C706C8EADA9D /* SparkyFitness */,
 			);
 			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
-		47FDC82CE744B0F0F9C8E933 /* Pods */ = {
+		6134B36E9C7C44048044BAE2 /* de.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				C26E92ED8D88070A668818E2 /* Pods-ExpoWidgetsTarget.debug.xcconfig */,
-				9E3AA5651E6DDA1F1569C3D8 /* Pods-ExpoWidgetsTarget.release.xcconfig */,
-				DDBC0C5F057813CADEB13C60 /* Pods-SparkyFitness.debug.xcconfig */,
-				EDBDBF898AC3487EF6F8326E /* Pods-SparkyFitness.release.xcconfig */,
+				83A022C091164318A95D0B0F /* InfoPlist.strings */,
 			);
-			name = Pods;
-			path = Pods;
+			name = de.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		6ADE0A35110E4246BAA0261A /* zh-Hans.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				8A90A410A3844089BC094C84 /* InfoPlist.strings */,
+			);
+			name = "zh-Hans.lproj";
+			path = "";
+			sourceTree = "<group>";
+		};
+		72B1B845692941338C4EF1D9 /* tr.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				3F82CB4D2AB9488C88ACD535 /* InfoPlist.strings */,
+			);
+			name = tr.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		7B525C5FAA4D4C7AAA4E29A2 /* yue-Hant.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				6C1E0833B3BE4EDA9B877104 /* InfoPlist.strings */,
+			);
+			name = "yue-Hant.lproj";
+			path = "";
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -367,9 +442,9 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				B1E591C7FAC04767B0683392 /* ExpoWidgetsTarget */,
-				47FDC82CE744B0F0F9C8E933 /* Pods */,
-				452B717BAB945F2ED0BBE117 /* ExpoModulesProviders */,
+				8A1897DC9CDE45C9B684B6CB /* ExpoWidgetsTarget */,
+				3256507553662F0D352537C0 /* Pods */,
+				56EC552C7C3369D1A0CFE326 /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -380,7 +455,7 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* SparkyFitness.app */,
-				CE281BAA0F97499FA3A46E71 /* ExpoWidgetsTarget.appex */,
+				357F8431167448B5B54D7FC5 /* ExpoWidgetsTarget.appex */,
 				XXE42A1828A7B00462941EXX /* SparkyFitnessWatch.app */,
 				XX25618E1DD8DBE274BF01XX /* SparkyFitnessWatchWidget.appex */,
 				XX07C59220CDFD09397445XX /* CalorieTracker.appex */,
@@ -388,56 +463,82 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		88D388E18B4669CAE53DE0A0 /* SparkyFitness */ = {
+		888559AB0FDF4CB7BF5213A9 /* en.lproj */ = {
 			isa = PBXGroup;
 			children = (
-				CDA7D6D3714FA16EA154749C /* ExpoModulesProvider.swift */,
+				2B65BEA41E664C01A6DF30AD /* InfoPlist.strings */,
 			);
-			name = SparkyFitness;
-			sourceTree = "<group>";
-		};
-		A5B859B8D84B4C349AA76443 /* fr.lproj */ = {
-			isa = PBXGroup;
-			children = (
-				B6031EE06E6543A4B6619F3A /* InfoPlist.strings */,
-			);
-			name = fr.lproj;
+			name = en.lproj;
 			path = "";
 			sourceTree = "<group>";
 		};
-		B1E591C7FAC04767B0683392 /* ExpoWidgetsTarget */ = {
+		8A1897DC9CDE45C9B684B6CB /* ExpoWidgetsTarget */ = {
 			isa = PBXGroup;
 			children = (
-				BA47460528E049C3804B34E7 /* ExpoWidgetsTarget.entitlements */,
-				EA3A65C8C23841DD858C7F2F /* Info.plist */,
-				4823FFFCCA0B4288B790CDCF /* index.swift */,
+				C52EACF69B1245B7B51753A0 /* ExpoWidgetsTarget.entitlements */,
+				11BC8BEF8FC04B45B9014140 /* Info.plist */,
+				789ED126845E4F5D83CAB655 /* ExpoWidgetsLayoutRegistry.config.json */,
+				35E68F94385B42FEBEA25DFE /* index.swift */,
 			);
 			name = ExpoWidgetsTarget;
 			path = ExpoWidgetsTarget;
+			sourceTree = "<group>";
+		};
+		A3EB4CD8D813410FA404CF7F /* it.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				1C5B20AEC7F3469BBC3340C1 /* InfoPlist.strings */,
+			);
+			name = it.lproj;
+			path = "";
+			sourceTree = "<group>";
+		};
+		B34D25988BF24796BC04EEA6 /* pt-BR.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				D9FA8E9D62BB4C62902A78FF /* InfoPlist.strings */,
+			);
+			name = "pt-BR.lproj";
+			path = "";
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
 			isa = PBXGroup;
 			children = (
 				BB2F792C24A3F905000567C9 /* Expo.plist */,
-				255D8A0FB9F149588659E85A /* en.lproj */,
-				16EAA24881C84DDCBBEA94D6 /* de.lproj */,
-				1E3F3AEF76FC439F9CF9371C /* es.lproj */,
-				A5B859B8D84B4C349AA76443 /* fr.lproj */,
-				094A18EA48CB467CB0CC74D5 /* hu.lproj */,
-				F1755252A2D54B8A985648F1 /* it.lproj */,
+				888559AB0FDF4CB7BF5213A9 /* en.lproj */,
+				6134B36E9C7C44048044BAE2 /* de.lproj */,
+				397359E417634E518C5AEBCB /* es.lproj */,
+				3C6668167787431484A4080B /* fr.lproj */,
+				20A9F53D33E74040AA3A6C8F /* hu.lproj */,
+				A3EB4CD8D813410FA404CF7F /* it.lproj */,
+				04C789E22D804CD1AA4B3F22 /* nl.lproj */,
+				0235BDC3D62A4D9CB85CA859 /* pl.lproj */,
+				B34D25988BF24796BC04EEA6 /* pt-BR.lproj */,
+				489CF149D5034AF2AA3B7D79 /* ru.lproj */,
+				72B1B845692941338C4EF1D9 /* tr.lproj */,
+				7B525C5FAA4D4C7AAA4E29A2 /* yue-Hant.lproj */,
+				6ADE0A35110E4246BAA0261A /* zh-Hans.lproj */,
+				2CDA056724FA40A8943EA201 /* zh-Hant.lproj */,
 			);
 			name = Supporting;
 			path = SparkyFitness/Supporting;
 			sourceTree = "<group>";
 		};
-		F1755252A2D54B8A985648F1 /* it.lproj */ = {
+		BC94C89730A2C706C8EADA9D /* SparkyFitness */ = {
 			isa = PBXGroup;
 			children = (
-				B38AC81B431244DEA256A68E /* InfoPlist.strings */,
+				5BFC9B9A6CCCDC045B300C5F /* ExpoModulesProvider.swift */,
 			);
-			name = it.lproj;
-			path = "";
+			name = SparkyFitness;
+			sourceTree = "<group>";
+		};
+		D0F6B49111658751554C95E5 /* ExpoWidgetsTarget */ = {
+			isa = PBXGroup;
+			children = (
+				79C8156F33BE9F01021FFA88 /* ExpoModulesProvider.swift */,
+			);
+			name = ExpoWidgetsTarget;
 			sourceTree = "<group>";
 		};
 		XX3E41C1850246162C0061XX /* expo:targets */ = {
@@ -459,21 +560,21 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "SparkyFitness" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				2D2C96D646D47EA881B2C45E /* [Expo] Configure project */,
+				EBAADF2D8A9F06A3BB8AFA12 /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				36CC8A36B13C44BAB1B048A5 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
-				89CE66FB706848F3916D550A /* Embed Foundation Extensions */,
+				E6DD1925D373436CBAE081E8 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
+				F9343995AF3A437E93321B3C /* Embed Foundation Extensions */,
 				XX81D5C67C94C2E1F9007EXX /* Embed Watch Content */,
-				1815F372A949A1865F707E30 /* [CP] Embed Pods Frameworks */,
+				C523AA7D691CDA682A46DD80 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				2639CE985AF247D8B763C711 /* PBXTargetDependency */,
+				EFAB5401611747B5BCAB347A /* PBXTargetDependency */,
 				XXCFD83E0FAC11BF99F1ECXX /* PBXTargetDependency */,
 				XX74FD46B647F333F8AB7DXX /* PBXTargetDependency */,
 			);
@@ -482,15 +583,15 @@
 			productReference = 13B07F961A680F5B00A75B9A /* SparkyFitness.app */;
 			productType = "com.apple.product-type.application";
 		};
-		521162ADD95246F6886700D7 /* ExpoWidgetsTarget */ = {
+		3262D66FF3264143B2FF19EE /* ExpoWidgetsTarget */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 38AB2671F08E4CF0AC4492BA /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */;
+			buildConfigurationList = 8AB8333441874CB4B0D6D6F6 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */;
 			buildPhases = (
-				A0EB828D33B8E2CFCAF1C358 /* [CP] Check Pods Manifest.lock */,
-				60841DE41D9418CCE8F8CFA4 /* [Expo] Configure project */,
-				BCA3A7685BE94FB4BED9F33A /* Sources */,
-				7CAF8D98BBE541739BCE0B73 /* Frameworks */,
-				8A60A497BCDF9D385012A671 /* [CP] Copy Pods Resources */,
+				D8920920F2D97D72FE7F74E0 /* [CP] Check Pods Manifest.lock */,
+				50EA01596AD9FB2CB350C55A /* [Expo] Configure project */,
+				2DEDF845B0AC4ED48E4CAD50 /* Sources */,
+				5BD164DAF94B4217BBC993D4 /* Frameworks */,
+				8EBA7E374213A89D533C80A1 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -498,7 +599,7 @@
 			);
 			name = ExpoWidgetsTarget;
 			productName = ExpoWidgetsTarget;
-			productReference = CE281BAA0F97499FA3A46E71 /* ExpoWidgetsTarget.appex */;
+			productReference = 357F8431167448B5B54D7FC5 /* ExpoWidgetsTarget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		XX30007D7D35F3B445E065XX /* CalorieTracker */ = {
@@ -573,7 +674,7 @@
 					13B07F861A680F5B00A75B9A = {
 						LastSwiftMigration = 1250;
 					};
-					521162ADD95246F6886700D7 = {
+					3262D66FF3264143B2FF19EE = {
 						LastSwiftMigration = 1250;
 					};
 					XX30007D7D35F3B445E065XX = {
@@ -607,7 +708,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* SparkyFitness */,
-				521162ADD95246F6886700D7 /* ExpoWidgetsTarget */,
+				3262D66FF3264143B2FF19EE /* ExpoWidgetsTarget */,
 				XX8D5513FE35C43A2BDAD7XX /* SparkyFitnessWatch */,
 				XX78E90F5E0E81B308936EXX /* SparkyFitnessWatchWidget */,
 				XX30007D7D35F3B445E065XX /* CalorieTracker */,
@@ -623,14 +724,22 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				78D1602C883D4270BE680BDD /* appicon.icon in Resources */,
-				DE3B248F96404D67A4ADD23A /* InfoPlist.strings in Resources */,
-				B6F805A7E0E94BC1B9074E67 /* InfoPlist.strings in Resources */,
-				8DEC4FAC9FA44A44BD549A8A /* InfoPlist.strings in Resources */,
-				FAD6310D4054417E99DAB20A /* InfoPlist.strings in Resources */,
-				4A8A91E3E8DF4EAFB3F9B8BD /* InfoPlist.strings in Resources */,
-				91FB85C377F948E8A6C63D81 /* InfoPlist.strings in Resources */,
-				5E9777CE3A6294CA776A8F05 /* PrivacyInfo.xcprivacy in Resources */,
+				7F1992F46FBB4FD59B81BDA2 /* appicon.icon in Resources */,
+				3363784254E9459E85CE2A19 /* InfoPlist.strings in Resources */,
+				99EAF767B44C49B79FF38ED3 /* InfoPlist.strings in Resources */,
+				6748A9841D76490290931F1E /* InfoPlist.strings in Resources */,
+				A76C1701A9F94A969EBF88C6 /* InfoPlist.strings in Resources */,
+				A28BEA7A0AB04D288C431A69 /* InfoPlist.strings in Resources */,
+				AC78817CE4014EB7945B0DDB /* InfoPlist.strings in Resources */,
+				CCED661658F148BA870A1395 /* InfoPlist.strings in Resources */,
+				042CFFBA09764728A0CA3E41 /* InfoPlist.strings in Resources */,
+				669CB0E57F5146FEA09A76B3 /* InfoPlist.strings in Resources */,
+				9EC4A4F972004C45B6F155C3 /* InfoPlist.strings in Resources */,
+				FC59E5C3ADA5424F91347F50 /* InfoPlist.strings in Resources */,
+				421C840122DD4741B48092BA /* InfoPlist.strings in Resources */,
+				ABF6D65D505B4294A08DEE32 /* InfoPlist.strings in Resources */,
+				5FCBDF3216724A909AB542AA /* InfoPlist.strings in Resources */,
+				EF4AAF3EC74E0EE7725F7885 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -652,7 +761,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7534AD5A92127CC4A37FE064 /* PrivacyInfo.xcprivacy in Resources */,
+				2201FC0AF4300C93F56D2EED /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -678,7 +787,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [[ -f \"$PODS_ROOT/../.xcode.env\" ]]; then\n  source \"$PODS_ROOT/../.xcode.env\"\nfi\nif [[ -f \"$PODS_ROOT/../.xcode.env.local\" ]]; then\n  source \"$PODS_ROOT/../.xcode.env.local\"\nfi\n\n# The project root by default is one level up from the ios directory\nexport PROJECT_ROOT=\"$PROJECT_DIR\"/..\n\nif [[ \"$CONFIGURATION\" = *Debug* ]]; then\n  export SKIP_BUNDLING=1\nfi\nif [[ -z \"$ENTRY_FILE\" ]]; then\n  # Set the entry JS file using the bundler's entry resolution.\n  export ENTRY_FILE=\"$(\"$NODE_BINARY\" -e \"require('expo/scripts/resolveAppEntry')\" \"$PROJECT_ROOT\" ios absolute | tail -n 1)\"\nfi\n\nif [[ -z \"$CLI_PATH\" ]]; then\n  # Use Expo CLI\n  export CLI_PATH=\"$(\"$NODE_BINARY\" --print \"require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })\")\"\nfi\nif [[ -z \"$BUNDLE_COMMAND\" ]]; then\n  # Default Expo CLI command for bundling\n  export BUNDLE_COMMAND=\"export:embed\"\nfi\n\n# Source .xcode.env.updates if it exists to allow\n# SKIP_BUNDLING to be unset if needed\nif [[ -f \"$PODS_ROOT/../.xcode.env.updates\" ]]; then\n  source \"$PODS_ROOT/../.xcode.env.updates\"\nfi\n# Source local changes to allow overrides\n# if needed\nif [[ -f \"$PODS_ROOT/../.xcode.env.local\" ]]; then\n  source \"$PODS_ROOT/../.xcode.env.local\"\nfi\n\n`\"$NODE_BINARY\" --print \"require('path').dirname(require.resolve('react-native/package.json')) + '/scripts/react-native-xcode.sh'\"`\n\n";
+			shellScript = "if [[ -f \"$SRCROOT/.xcode.env\" ]]; then\n  source \"$SRCROOT/.xcode.env\"\nfi\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then\n  source \"$SRCROOT/.xcode.env.local\"\nfi\n\n# The project root by default is one level up from the ios directory\nexport PROJECT_ROOT=\"$PROJECT_DIR\"/..\n\nif [[ \"$CONFIGURATION\" = *Debug* ]]; then\n  export SKIP_BUNDLING=1\nfi\nif [[ -z \"$ENTRY_FILE\" ]]; then\n  # Set the entry JS file using the bundler's entry resolution.\n  export ENTRY_FILE=\"$(\"$NODE_BINARY\" -e \"require('expo/scripts/resolveAppEntry')\" \"$PROJECT_ROOT\" ios absolute | tail -n 1)\"\nfi\n\nif [[ -z \"$CLI_PATH\" ]]; then\n  # Use Expo CLI\n  export CLI_PATH=\"$(\"$NODE_BINARY\" --print \"require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })\")\"\nfi\nif [[ -z \"$BUNDLE_COMMAND\" ]]; then\n  # Default Expo CLI command for bundling\n  export BUNDLE_COMMAND=\"export:embed\"\nfi\n\n# Source .xcode.env.updates if it exists to allow\n# SKIP_BUNDLING to be unset if needed\nif [[ -f \"$SRCROOT/.xcode.env.updates\" ]]; then\n  source \"$SRCROOT/.xcode.env.updates\"\nfi\n# Source local changes to allow overrides\n# if needed\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then\n  source \"$SRCROOT/.xcode.env.local\"\nfi\n\n\"`\"$NODE_BINARY\" --print \"require('path').dirname(require.resolve('react-native/package.json')) + '/scripts/react-native-xcode.sh'\"`\"\n\n";
 		};
 		08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -702,103 +811,7 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		1815F372A949A1865F707E30 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCamera/ExpoCamera.framework/ExpoCamera",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCameraBarcodeScanning/ExpoCameraBarcodeScanning.framework/ExpoCameraBarcodeScanning",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCameraBarcodeScanning/ZXingObjC.framework/ZXingObjC",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/ExpoImage.framework/ExpoImage",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImage.framework/SDWebImage",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageAVIFCoder.framework/SDWebImageAVIFCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageSVGCoder.framework/SDWebImageSVGCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageWebPCoder.framework/SDWebImageWebPCoder",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/libavif.framework/libavif",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImageManipulator/ExpoImageManipulator.framework/ExpoImageManipulator",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoLocation/ExpoLocation.framework/ExpoLocation",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesWorklets/ExpoModulesWorklets.framework/ExpoModulesWorklets",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoCamera.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoCameraBarcodeScanning.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ZXingObjC.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFileSystem.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFont.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImage.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImage.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageAVIFCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageSVGCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageWebPCoder.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/libavif.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImageManipulator.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoLocation.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesCore.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesWorklets.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		2D2C96D646D47EA881B2C45E /* [Expo] Configure project */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/SparkyFitness/SparkyFitness.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-SparkyFitness/expo-configure-project.sh",
-			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-SparkyFitness/ExpoModulesProvider.swift",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-SparkyFitness/expo-configure-project.sh\"\n";
-		};
-		36CC8A36B13C44BAB1B048A5 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "[Expo Dev Launcher] Strip Local Network Keys for Release";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Strip dev-launcher-specific local network permission keys from non-Debug builds\n# This only removes _expo._tcp Bonjour services and the dev-launcher usage description.\n# Other Bonjour services and custom descriptions are preserved for production use.\n\nif [ \"$CONFIGURATION\" != \"Debug\" ]; then\n  PLIST_PATH=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  if [ -f \"$PLIST_PATH\" ]; then\n    # Check if NSBonjourServices exists\n    if /usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" >/dev/null 2>&1; then\n      # Get the count of services\n      COUNT=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n\n      # Remove _expo._tcp\n      for ((i=COUNT-1; i>=0; i--)); do\n        SERVICE=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n        if echo \"$SERVICE\" | grep -q \"_expo._tcp\"; then\n          /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || true\n        fi\n      done\n\n      # If the array is now empty, remove it entirely\n      REMAINING=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n      if [ \"$REMAINING\" -eq \"0\" ]; then\n        /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null || true\n      fi\n    fi\n\n    # Only delete the description if it matches the dev-launcher default text\n    DESC=$(/usr/libexec/PlistBuddy -c \"Print :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n    if echo \"$DESC\" | grep -q \"Expo Dev Launcher\"; then\n      /usr/libexec/PlistBuddy -c \"Delete :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || true\n    fi\n  fi\nfi\n";
-		};
-		60841DE41D9418CCE8F8CFA4 /* [Expo] Configure project */ = {
+		50EA01596AD9FB2CB350C55A /* [Expo] Configure project */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -829,9 +842,9 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-resources.sh",
-				"${PODS_CONFIGURATION_BUILD_DIR}/EXApplication/ExpoApplication_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoApplication/ExpoApplication_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoDevice/ExpoDevice_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoLocalization/ExpoLocalization_privacy.bundle",
@@ -841,7 +854,6 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoWidgets/ExpoWidgets.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RNCAsyncStorage/RNCAsyncStorage_resources.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RNSVG/RNSVGFilters.bundle",
-				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/React-Core_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React-timing_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/expo-dev-launcher/EXDevLauncher.bundle",
@@ -849,9 +861,9 @@
 			);
 			name = "[CP] Copy Pods Resources";
 			outputPaths = (
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoApplication_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXConstants.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoConstants_privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoApplication_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoDevice_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoFileSystem_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoLocalization_privacy.bundle",
@@ -861,7 +873,6 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoWidgets.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RNCAsyncStorage_resources.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RNSVGFilters.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-Core_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-timing_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXDevLauncher.bundle",
@@ -872,7 +883,7 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		8A60A497BCDF9D385012A671 /* [CP] Copy Pods Resources */ = {
+		8EBA7E374213A89D533C80A1 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -880,14 +891,12 @@
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoWidgets/ExpoWidgets.bundle",
-				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/React-Core_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React-timing_privacy.bundle",
 			);
 			name = "[CP] Copy Pods Resources";
 			outputPaths = (
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoWidgets.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-Core_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-timing_privacy.bundle",
 			);
@@ -896,7 +905,59 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		A0EB828D33B8E2CFCAF1C358 /* [CP] Check Pods Manifest.lock */ = {
+		C523AA7D691CDA682A46DD80 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-frameworks.sh",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCamera/ExpoCamera.framework/ExpoCamera",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCameraBarcodeScanning/ExpoCameraBarcodeScanning.framework/ExpoCameraBarcodeScanning",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoCameraBarcodeScanning/ZXingObjC.framework/ZXingObjC",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/ExpoImage.framework/ExpoImage",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImage.framework/SDWebImage",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageAVIFCoder.framework/SDWebImageAVIFCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageSVGCoder.framework/SDWebImageSVGCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/SDWebImageWebPCoder.framework/SDWebImageWebPCoder",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImage/libavif.framework/libavif",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoImageManipulator/ExpoImageManipulator.framework/ExpoImageManipulator",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesJSI/ExpoModulesJSI.framework/ExpoModulesJSI",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesWorklets/ExpoModulesWorklets.framework/ExpoModulesWorklets",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoCamera.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoCameraBarcodeScanning.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ZXingObjC.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFileSystem.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoFont.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImage.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImage.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageAVIFCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageSVGCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SDWebImageWebPCoder.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/libavif.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoImageManipulator.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesCore.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesJSI.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ExpoModulesWorklets.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SparkyFitness/Pods-SparkyFitness-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		D8920920F2D97D72FE7F74E0 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -918,6 +979,48 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
+		E6DD1925D373436CBAE081E8 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "[Expo Dev Launcher] Strip Local Network Keys for Release";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Strip dev-launcher-specific local network permission keys from release builds.\n# This only removes _expo._tcp Bonjour services and the dev-launcher usage description.\n# Other Bonjour services and custom descriptions are preserved for production use.\n#\n# Detect debug builds via the DEBUG compile condition rather than the configuration name,\n# so custom debug configurations (e.g. \"Dev\", \"Staging\") that define DEBUG keep the keys.\ncase \" $SWIFT_ACTIVE_COMPILATION_CONDITIONS \" in\n  *\" DEBUG \"*) IS_DEBUG_BUILD=1 ;;\n  *) IS_DEBUG_BUILD=0 ;;\nesac\n\nif [ \"$IS_DEBUG_BUILD\" != \"1\" ]; then\n  PLIST_PATH=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  if [ -f \"$PLIST_PATH\" ]; then\n    # Check if NSBonjourServices exists\n    if /usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" >/dev/null 2>&1; then\n      # Get the count of services\n      COUNT=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n\n      # Remove _expo._tcp\n      for ((i=COUNT-1; i>=0; i--)); do\n        SERVICE=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n        if echo \"$SERVICE\" | grep -q \"_expo._tcp\"; then\n          /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || true\n        fi\n      done\n\n      # If the array is now empty, remove it entirely\n      REMAINING=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n      if [ \"$REMAINING\" -eq \"0\" ]; then\n        /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null || true\n      fi\n    fi\n\n    # Only delete the description if it matches the dev-launcher default text\n    DESC=$(/usr/libexec/PlistBuddy -c \"Print :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n    if echo \"$DESC\" | grep -q \"Expo Dev Launcher\"; then\n      /usr/libexec/PlistBuddy -c \"Delete :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || true\n    fi\n  fi\nfi\n";
+		};
+		EBAADF2D8A9F06A3BB8AFA12 /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env",
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/SparkyFitness/SparkyFitness.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-SparkyFitness/expo-configure-project.sh",
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Pods/Target Support Files/Pods-SparkyFitness/ExpoModulesProvider.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-SparkyFitness/expo-configure-project.sh\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -926,19 +1029,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
-				CB2EE125007F4824A2C427F2 /* SceneDelegate.swift in Sources */,
-				6200B9E5FB2A4E208CAA4A78 /* ShortcutIntents.swift in Sources */,
-				AE49AE244E56416FB859F8DE /* ShortcutProvider.swift in Sources */,
-				4DEEED62364870FB4FAABDC0 /* ExpoModulesProvider.swift in Sources */,
+				F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */,
+				C47B430EAFB94B5FAFB8DE4A /* ShortcutIntents.swift in Sources */,
+				25C0DA49DEE74BFE87B24773 /* ShortcutProvider.swift in Sources */,
+				9264ED7A3B6A409BBABFEED9 /* ClientCertificateIdentity.swift in Sources */,
+				00100FFBD2B950D88653CDA5 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		BCA3A7685BE94FB4BED9F33A /* Sources */ = {
+		2DEDF845B0AC4ED48E4CAD50 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				188428F2C421418BB4B3F40D /* index.swift in Sources */,
-				65663F70E79E8AC295BF83A5 /* ExpoModulesProvider.swift in Sources */,
+				A1BF55B9DA01450A8B3B68C3 /* index.swift in Sources */,
+				8958E5B1E49191D5B7EF6D05 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -966,10 +1070,10 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		2639CE985AF247D8B763C711 /* PBXTargetDependency */ = {
+		EFAB5401611747B5BCAB347A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 521162ADD95246F6886700D7 /* ExpoWidgetsTarget */;
-			targetProxy = DB105744FCE94DCFB4FE6327 /* PBXContainerItemProxy */;
+			target = 3262D66FF3264143B2FF19EE /* ExpoWidgetsTarget */;
+			targetProxy = 89619740DF74492C8BB1D7A4 /* PBXContainerItemProxy */;
 		};
 		XX13EF3919C8543301C109XX /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -991,7 +1095,7 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = DDBC0C5F057813CADEB13C60 /* Pods-SparkyFitness.debug.xcconfig */;
+			baseConfigurationReference = 53A30EC6104A8D7CC2CAE1AB /* Pods-SparkyFitness.debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Dark";
@@ -1012,7 +1116,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.4;
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1024,14 +1128,14 @@
 				SWIFT_OBJC_BRIDGING_HEADER = "SparkyFitness/SparkyFitness-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Debug;
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = EDBDBF898AC3487EF6F8326E /* Pods-SparkyFitness.release.xcconfig */;
+			baseConfigurationReference = 4CF38D5F2F4E0EA41DDCC462 /* Pods-SparkyFitness.release.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Dark";
@@ -1047,7 +1151,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.4;
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1058,14 +1162,14 @@
 				PRODUCT_NAME = SparkyFitness;
 				SWIFT_OBJC_BRIDGING_HEADER = "SparkyFitness/SparkyFitness-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
 		};
-		2259F4E2CF6C41998F71ED93 /* Release */ = {
+		1B8F3263BF13426DAB507C6F /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9E3AA5651E6DDA1F1569C3D8 /* Pods-ExpoWidgetsTarget.release.xcconfig */;
+			baseConfigurationReference = BDC1FAA16CCA5B5C388A37C1 /* Pods-ExpoWidgetsTarget.release.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
@@ -1076,7 +1180,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = net.thelloyds.sparkyfitness.ExpoWidgetsTarget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1085,29 +1189,6 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
-		};
-		52A7FBD01085428C9701C8C2 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = C26E92ED8D88070A668818E2 /* Pods-ExpoWidgetsTarget.debug.xcconfig */;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = MZV26P994H;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				MARKETING_VERSION = 1.12.1;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = net.thelloyds.sparkyfitness.ExpoWidgetsTarget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1173,10 +1254,9 @@
 					"-DRCT_REMOVE_LEGACY_ARCH=1",
 				);
 				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.0_@react-native+jest-preset@0.86.3_@babel+core@7.2_aa56d519de450133511be1349fc267e3/node_modules/react-native";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/.pnpm/react-native@0.88.1_@babel+core@7.29.13_@react-native+metro-config@0.88.1_@babel+core@7_51353a5c03e361e196f0b692f1b9740f/node_modules/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
-				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
 				USE_HERMES = true;
 			};
 			name = Debug;
@@ -1237,13 +1317,35 @@
 					"-DRCT_REMOVE_LEGACY_ARCH=1",
 				);
 				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/.pnpm/react-native@0.86.3_@babel+core@7.29.0_@react-native+jest-preset@0.86.3_@babel+core@7.2_aa56d519de450133511be1349fc267e3/node_modules/react-native";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../node_modules/.pnpm/react-native@0.88.1_@babel+core@7.29.13_@react-native+metro-config@0.88.1_@babel+core@7_51353a5c03e361e196f0b692f1b9740f/node_modules/react-native";
 				SDKROOT = iphoneos;
-				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
 				USE_HERMES = true;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
+		};
+		B660B097C5B94E778C999FEC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6A309FFBF3269E73C58FFDF8 /* Pods-ExpoWidgetsTarget.debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MZV26P994H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MARKETING_VERSION = 1.13.2;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
+				PRODUCT_BUNDLE_IDENTIFIER = net.thelloyds.sparkyfitness.ExpoWidgetsTarget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		XX48663DAC6B3D4ECA6DF2XX /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1272,7 +1374,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
@@ -1315,7 +1417,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
@@ -1361,7 +1463,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = net.thelloyds.sparkyfitness.watchkitapp;
@@ -1403,7 +1505,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "net.thelloyds.sparkyfitness.watchkitapp.watch-widget";
@@ -1444,7 +1546,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
@@ -1490,7 +1592,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.12.1;
+				MARKETING_VERSION = 1.13.2;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = net.thelloyds.sparkyfitness.widget;
@@ -1517,20 +1619,20 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		38AB2671F08E4CF0AC4492BA /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				52A7FBD01085428C9701C8C2 /* Debug */,
-				2259F4E2CF6C41998F71ED93 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "SparkyFitness" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,
 				83CBBA211A601CBA00E9B192 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8AB8333441874CB4B0D6D6F6 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B660B097C5B94E778C999FEC /* Debug */,
+				1B8F3263BF13426DAB507C6F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

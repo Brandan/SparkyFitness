@@ -17,6 +17,7 @@ Source of truth for the app icon / logo: a heartbeat line peaking into a four-po
 - `SparkyFitnessMobile/assets/icons/adaptiveicon.png` — Android adaptive icon foreground.
 - `SparkyFitnessMobile/assets/icons/watchicon.png`, `live-activity-icon.png`.
 - `SparkyFitnessMobile/assets/images/logo.png` / `logo@2x.png` — in-app logo (Onboarding, About).
+- `SparkyFitnessMobile/assets/images/splash.png` / `splash-dark.png` — launch screen mark (transparent; colors and size are set on the `expo-splash-screen` plugin in `app.json`).
 - `SparkyFitnessMobile/targets/watch/` and `targets/widget/` `AppIcon.appiconset` — watch app and widget extension icons (must stay opaque; no alpha channel).
 - `SparkyFitnessFrontend/public/favicon.ico`, `public/images/icons/icon-192x192.png` / `icon-512x512.png`, `public/images/SparkyFitness.webp` (apple-touch-icon).
 - `docs/src/public/favicon.ico`, `logo.png` (hero image), `logo-light.svg` / `logo-dark.svg` (nav logo, wired into `.vitepress/config.mts` `themeConfig.logo`).

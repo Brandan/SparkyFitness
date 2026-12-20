@@ -6,6 +6,8 @@ import {
   updateMealType,
   deleteMealType,
   getMealTypeDeletionImpact,
+  setMealTypeOrder,
+  MEAL_TYPE_ORDER_UNKNOWN_MESSAGE,
   MEAL_TYPE_SYSTEM_MESSAGE,
   MEAL_TYPE_IN_USE_MESSAGE,
   MEAL_TYPE_INVALID_TARGET_MESSAGE,
@@ -21,6 +23,7 @@ import {
   FamilyMealTypesParamSchema,
   FamilyMealTypesResponseSchema,
   isEntryTimeString,
+  setMealTypeOrderBodySchema,
 } from '@workspace/shared';
 import familyAccessRepository from '../models/familyAccessRepository.js';
 const router = express.Router();
@@ -132,6 +135,72 @@ router.get('/family/:familyUserId', async (req, res, next) => {
     next(error);
   }
 });
+/**
+ * @swagger
+ * /meal-types/order:
+ *   put:
+ *     summary: Set the person's own meal order
+ *     tags: [Nutrition & Meals]
+ *     description: >
+ *       Puts the person's meals in the order given, top to bottom, default meals
+ *       included. The order is the person's own; it never moves a default meal
+ *       for anyone else. Meals left out keep their order after the ones sent.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - ids
+ *             properties:
+ *               ids:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: uuid
+ *     responses:
+ *       200:
+ *         description: Every meal type, in the new order.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/MealType'
+ *       400:
+ *         description: The body is not a list of distinct meal type ids, or names one that does not exist.
+ *       401:
+ *         description: Unauthorized, authentication token is missing or invalid.
+ */
+router.put(
+  '/order',
+  checkPermissionMiddleware('diary'),
+  async (req, res, next) => {
+    const parsed = setMealTypeOrderBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'ids must be a list of distinct meal type ids',
+      });
+      return;
+    }
+    try {
+      const mealTypes = await setMealTypeOrder(parsed.data.ids, req.userId);
+      res.status(200).json(mealTypes);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === MEAL_TYPE_ORDER_UNKNOWN_MESSAGE
+      ) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      next(error);
+    }
+  }
+);
 /**
  * @swagger
  * /meal-types/{id}:
@@ -259,7 +328,7 @@ router.post('/', async (req, res) => {
  *   put:
  *     summary: Update a meal type
  *     tags: [Nutrition & Meals]
- *     description: Updates an existing custom meal type. System default meal types cannot be updated.
+ *     description: Updates a meal type. Visibility, quick log, default time and sort_order are stored for this person on any meal type, the default ones included; only a custom meal type can be renamed.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -304,7 +373,7 @@ router.post('/', async (req, res) => {
  *       401:
  *         description: Unauthorized, authentication token is missing or invalid.
  *       403:
- *         description: Forbidden, system default meal types cannot be updated.
+ *         description: Forbidden, a system default meal type cannot be renamed.
  *       404:
  *         description: Meal type not found.
  *       500:

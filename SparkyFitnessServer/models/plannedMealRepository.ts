@@ -363,7 +363,7 @@ async function getPlannedItemsForDay(
          AND t.start_date <= $2
          AND (t.end_date IS NULL OR t.end_date >= $2)
          AND a.day_of_week = $3
-       ORDER BY mt.sort_order ASC, t.start_date ASC, a.sort_order ASC, a.id ASC`,
+       ORDER BY public.meal_type_position(mt.id, t.user_id) ASC NULLS LAST, t.start_date ASC, a.sort_order ASC, a.id ASC`,
       [userId, day, weekday]
     );
     const assignmentRows = assignmentResult.rows as PlannedAssignmentRow[];

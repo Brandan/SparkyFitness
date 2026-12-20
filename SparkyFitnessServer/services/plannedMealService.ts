@@ -1,4 +1,4 @@
-import { dayOfWeek } from '@workspace/shared';
+import { dayOfWeek, sortMealRows } from '@workspace/shared';
 import type {
   AddedPlannedMeal,
   CreatePlannedFoodBody,
@@ -18,10 +18,12 @@ import plannedFoodItemRepository from '../models/plannedFoodItemRepository.js';
 import plannedMealRepository from '../models/plannedMealRepository.js';
 import {
   MealOrderRowMissingError,
-  placeLoggedRow,
+  getLoggedMealRows,
+  placeRow,
   setMealPositions,
   type MealOrderPosition,
 } from '../models/mealOrderRepository.js';
+import { log } from '../config/logging.js';
 import { clearUserTdeeCache } from './AdaptiveTdeeService.js';
 import { ValidationError } from '../utils/errors.js';
 
@@ -49,21 +51,121 @@ async function getPlannedMeals(
 
 async function requirePlannedItem(
   userId: string,
-  { template_id, date, item_key }: PlannedMealActionBody
+  body: PlannedMealActionBody
 ): Promise<PlannedMealItem> {
+  return (await requirePlannedItemOfDay(userId, body)).item;
+}
+
+/** The planned item, with everything else planned that day. */
+async function requirePlannedItemOfDay(
+  userId: string,
+  { template_id, date, item_key }: PlannedMealActionBody
+): Promise<{ item: PlannedMealItem; planned: PlannedMealItem[] }> {
   const items = await getPlannedMeals(userId, date);
   const item = items.find(
     (candidate) =>
       candidate.template_id === template_id && candidate.item_key === item_key
   );
   if (!item) throw new PlannedMealNotFoundError();
-  return item;
+  return { item, planned: items };
+}
+
+/** A row of one diary meal as the diary orders it, logged or planned. */
+type MealSlotRow =
+  | {
+      kind: 'foodEntry' | 'foodEntryMeal';
+      id: string;
+      sort_order: number | null;
+      entry_time: string | null;
+      created_at: string | null;
+    }
+  | { kind: 'planned'; item: PlannedMealItem };
+
+/**
+ * The meal's rows in the order the diary shows them, read before a planned
+ * item is added so the entries it writes can take its place.
+ */
+async function mealRowsInOrder(
+  userId: string,
+  date: string,
+  item: PlannedMealItem,
+  planned: PlannedMealItem[]
+): Promise<MealSlotRow[]> {
+  const logged = await getLoggedMealRows(userId, date, item.meal_type_id);
+  const rows: MealSlotRow[] = [
+    ...logged,
+    ...planned
+      .filter((candidate) => candidate.meal_type_id === item.meal_type_id)
+      .map((candidate): MealSlotRow => ({ kind: 'planned', item: candidate })),
+  ];
+  return sortMealRows(rows, (row) =>
+    row.kind === 'planned'
+      ? {
+          sort_order: row.item.sort_order,
+          entry_time: row.item.entry_time,
+          planned: true,
+        }
+      : row
+  );
+}
+
+const isSameItem = (a: PlannedMealItem, b: PlannedMealItem) =>
+  a.template_id === b.template_id && a.item_key === b.item_key;
+
+/**
+ * Stores the meal's order with the new entries where the planned item was,
+ * so adding never moves a row, whatever the time. Plan items keep no place
+ * (they are worked out afresh each day), so they stay below the stored rows.
+ * Best effort: the entries are already written, and a failure only means
+ * they sort as before.
+ */
+async function placeInPlannedSlot(
+  userId: string,
+  date: string,
+  item: PlannedMealItem,
+  before: MealSlotRow[],
+  added: { kind: 'foodEntry' | 'foodEntryMeal'; id: string }[]
+): Promise<void> {
+  const positions: MealOrderPosition[] = [];
+  let slot: number | null = null;
+  for (const row of before) {
+    if (row.kind !== 'planned') {
+      positions.push({
+        kind: row.kind,
+        id: row.id,
+        sort_order: positions.length,
+      });
+    } else if (isSameItem(row.item, item)) {
+      slot = positions.length;
+      for (const entry of added) {
+        positions.push({ ...entry, sort_order: positions.length });
+      }
+    } else if (row.item.template_id === null) {
+      positions.push({
+        kind: 'plannedItem',
+        id: row.item.item_key,
+        sort_order: positions.length,
+      });
+    }
+  }
+  if (slot === null) return;
+  try {
+    await setMealPositions(userId, userId, date, item.meal_type_id, positions);
+    // A one-off keeps the place, so an undo puts it back where it was.
+    if (item.template_id === null) {
+      await placeRow(userId, 'plannedItem', item.item_key, slot);
+    }
+  } catch (error) {
+    log('warn', 'Could not keep an added planned item in its place:', error);
+  }
 }
 
 /** Logs a one-off planned food or meal in the diary and remembers what it wrote. */
 async function addPlannedOneOff(
   userId: string,
-  body: PlannedMealActionBody
+  body: PlannedMealActionBody,
+  listed: PlannedMealItem,
+  before: MealSlotRow[]
 ): Promise<AddedPlannedMeal> {
   const item = await plannedFoodItemRepository.getById(userId, body.item_key);
   if (!item || item.status !== 'planned' || item.plan_date !== body.date) {
@@ -78,6 +180,9 @@ async function addPlannedOneOff(
     if (!written) {
       throw new ValidationError('Nothing to add: the planned item is empty.');
     }
+    await placeInPlannedSlot(userId, body.date, listed, before, [
+      { kind: 'foodEntryMeal', id: written.foodEntryMealId },
+    ]);
     clearUserTdeeCache(userId);
     return {
       food_entry_ids: written.foodEntryIds,
@@ -100,10 +205,6 @@ async function addPlannedOneOff(
     userId
   );
   try {
-    // The entry takes the planned item's place in the meal.
-    if (item.sort_order !== null) {
-      await placeLoggedRow(userId, 'foodEntry', entry.id, item.sort_order);
-    }
     await plannedFoodItemRepository.setStatus(
       userId,
       item.id,
@@ -115,6 +216,10 @@ async function addPlannedOneOff(
     await plannedFoodItemRepository.deleteEntry(userId, entry.id);
     throw error;
   }
+  // The entry takes the planned item's place in the meal.
+  await placeInPlannedSlot(userId, body.date, listed, before, [
+    { kind: 'foodEntry', id: entry.id },
+  ]);
   clearUserTdeeCache(userId);
   return { food_entry_ids: [entry.id], food_entry_meal_ids: [] };
 }
@@ -124,9 +229,12 @@ async function addPlannedMeal(
   userId: string,
   body: PlannedMealActionBody
 ): Promise<AddedPlannedMeal> {
-  await requirePlannedItem(userId, body);
+  const { item, planned } = await requirePlannedItemOfDay(userId, body);
+  const before = await mealRowsInOrder(userId, body.date, item, planned);
 
-  if (body.template_id === null) return addPlannedOneOff(userId, body);
+  if (body.template_id === null) {
+    return addPlannedOneOff(userId, body, item, before);
+  }
 
   const created = await createFoodEntriesFromTemplate(
     body.template_id,
@@ -174,6 +282,19 @@ async function addPlannedMeal(
     throw error;
   }
 
+  // A meal is one row (its foods are inside it); a food is its own row.
+  await placeInPlannedSlot(
+    userId,
+    body.date,
+    item,
+    before,
+    created.foodEntryMealIds.length > 0
+      ? created.foodEntryMealIds.map((id) => ({
+          kind: 'foodEntryMeal' as const,
+          id,
+        }))
+      : created.foodEntryIds.map((id) => ({ kind: 'foodEntry' as const, id }))
+  );
   clearUserTdeeCache(userId);
   return {
     food_entry_ids: created.foodEntryIds,
