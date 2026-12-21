@@ -747,10 +747,17 @@ export const EditProviderForm = ({
             <>
               <div>
                 <Label>
-                  {t('settings.editProviderForm.garminEmail', 'Garmin Email')}
+                  {t(
+                    'settings.editProviderForm.garminUsernameOrEmail',
+                    'Garmin Username / Email'
+                  )}
                 </Label>
+                {/* Older Garmin accounts sign in with a username, not an email. */}
                 <Input
-                  type="email"
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={editData.app_id || ''}
                   onChange={(e) =>
                     setEditData((prev) => ({
@@ -759,8 +766,8 @@ export const EditProviderForm = ({
                     }))
                   }
                   placeholder={t(
-                    'settings.editProviderForm.enterGarminEmail',
-                    'Enter Garmin Email'
+                    'settings.editProviderForm.enterGarminUsernameOrEmail',
+                    'Enter Garmin username or email'
                   )}
                   autoComplete="username"
                 />
