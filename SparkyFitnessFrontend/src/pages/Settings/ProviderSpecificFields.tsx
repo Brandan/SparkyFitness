@@ -564,18 +564,25 @@ export const ProviderSpecificFields = ({
         <>
           <div>
             <Label htmlFor="add-garmin-email">
-              {t('settings.providerSpecificFields.garminEmail', 'Garmin Email')}
+              {t(
+                'settings.providerSpecificFields.garminUsernameOrEmail',
+                'Garmin Username / Email'
+              )}
             </Label>
+            {/* Older Garmin accounts sign in with a username, not an email. */}
             <Input
               id="add-garmin-email"
-              type="email"
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={provider.app_id || ''}
               onChange={(e) =>
                 setProvider((prev) => ({ ...prev, app_id: e.target.value }))
               }
               placeholder={t(
-                'settings.providerSpecificFields.enterGarminEmail',
-                'Enter Garmin Email'
+                'settings.providerSpecificFields.enterGarminUsernameOrEmail',
+                'Enter Garmin username or email'
               )}
               autoComplete="username"
             />

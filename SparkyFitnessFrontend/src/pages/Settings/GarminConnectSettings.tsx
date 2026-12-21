@@ -140,18 +140,22 @@ const GarminConnectSettings = ({
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="garmin-email">
+                <Label htmlFor="settings-garmin-email">
                   {t(
-                    'settings.garminConnectSettings.garminEmail',
-                    'Garmin Email'
+                    'settings.garminConnectSettings.garminUsernameOrEmail',
+                    'Garmin Username / Email'
                   )}
                 </Label>
+                {/* Older Garmin accounts sign in with a username, not an email. */}
                 <Input
                   id="settings-garmin-email"
-                  type="email"
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder={t(
-                    'settings.garminConnectSettings.enterYourGarminEmail',
-                    'Enter your Garmin email'
+                    'settings.garminConnectSettings.enterYourGarminUsernameOrEmail',
+                    'Enter your Garmin username or email'
                   )}
                   value={garminEmail}
                   onChange={(e) => setGarminEmail(e.target.value)}
