@@ -32,6 +32,7 @@ import { toast } from '@/hooks/use-toast';
 import { useMealTypes } from '@/hooks/Diary/useMealTypes';
 import { useFoodVariants } from '@/hooks/Foods/useFoodVariants';
 import { useEditPlannedItemMutation } from '@/hooks/Foods/usePlannedMeals';
+import { formatServingLabel } from '@/utils/foodServing';
 
 interface PlannedItemEditDialogProps {
   /** The planned item being edited; null when closed. */
@@ -173,9 +174,15 @@ const EditForm = ({
               </SelectTrigger>
               <SelectContent>
                 {servingChoices.map((variant) => (
-                  <SelectItem key={variant.id} value={variant.id}>
-                    {variant.serving_description ||
-                      `${formatAmount(Number(variant.serving_size))} ${variant.serving_unit}`}
+                  <SelectItem
+                    key={variant.id}
+                    value={variant.id}
+                    hint={t('foodUnitSelector.servingHint', {
+                      serving: formatServingLabel(variant),
+                      defaultValue: 'serving {{serving}}',
+                    })}
+                  >
+                    {variant.serving_unit || formatServingLabel(variant)}
                   </SelectItem>
                 ))}
               </SelectContent>

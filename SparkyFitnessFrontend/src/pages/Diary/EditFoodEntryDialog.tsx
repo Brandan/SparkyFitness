@@ -509,9 +509,17 @@ const EditFoodEntryDialog = ({
                         {variants.map(
                           (variant) =>
                             variant.id && (
-                              <SelectItem key={variant.id} value={variant.id}>
+                              <SelectItem
+                                key={variant.id}
+                                value={variant.id}
+                                hint={t('foodUnitSelector.servingHint', {
+                                  serving: formatServingLabel(variant),
+                                  defaultValue: 'serving {{serving}}',
+                                })}
+                              >
                                 <span className="flex items-center gap-1.5">
-                                  {formatServingLabel(variant)}
+                                  {variant.serving_unit ||
+                                    formatServingLabel(variant)}
                                   {variant.source === 'ai_estimate' &&
                                     variant.ai_confidence && (
                                       <Sparkles
