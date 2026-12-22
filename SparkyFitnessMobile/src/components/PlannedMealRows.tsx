@@ -33,6 +33,7 @@ import type { FoodVariantDetail } from '../types/foods';
 import { DECIMAL_INPUT_REGEX, parseDecimalInput } from '../utils/numericInput';
 import { formatTimeLabel } from '../utils/entryTimeDisplay';
 import { getMealTypeDisplayLabel } from '../utils/mealNutrition';
+import { formatQuantityUnitLabel } from '../utils/foodDetails';
 import { useMealTypes } from '../hooks/useMealTypes';
 import { useFoodVariants } from '../hooks/useFoodVariants';
 import { usePreferences } from '../hooks/usePreferences';
@@ -352,7 +353,14 @@ const PlannedItemEditor: React.FC<{
             {servings.map((variant) =>
               chip(
                 variant.id,
-                `${formatAmount(Number(variant.serving_size))} ${variant.serving_unit}`,
+                // The unit alone ("slice"), like the amount field beside it;
+                // the serving size only returns when two servings share a unit.
+                servings.filter((v) => v.serving_unit === variant.serving_unit)
+                  .length > 1
+                  ? `${formatAmount(Number(variant.serving_size))} ${variant.serving_unit}`
+                  : formatQuantityUnitLabel({
+                      servingUnit: variant.serving_unit,
+                    }),
                 variant.id === variantId,
                 () => {
                   // A new serving starts at one serving of it.

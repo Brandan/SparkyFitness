@@ -110,9 +110,11 @@ jest.mock('@/components/ui/select', () => {
     SelectItem: ({
       children,
       value,
+      hint,
     }: {
       children: React.ReactNode;
       value: string;
+      hint?: React.ReactNode;
     }) => {
       const onValueChange = React.useContext(SelectContext);
 
@@ -123,6 +125,7 @@ jest.mock('@/components/ui/select', () => {
           onClick={() => onValueChange(value)}
         >
           {children}
+          {hint ? <small> {hint}</small> : null}
         </button>
       );
     },
@@ -273,7 +276,7 @@ describe('EditFoodEntryDialog', () => {
     expect(tbspButton.querySelector('svg.text-green-500')).toBeNull();
   });
 
-  it('shows provider serving descriptions in the variant picker', async () => {
+  it('names the unit in the variant picker and keeps the provider serving description as a hint', async () => {
     mockFoodData = {
       id: 'food-1',
       name: 'Apple',
@@ -306,7 +309,9 @@ describe('EditFoodEntryDialog', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /1 Whole \(200g\)/i })
+        screen.getByRole('button', {
+          name: /^Whole serving 1 Whole \(200g\)$/i,
+        })
       ).toBeInTheDocument();
     });
   });
