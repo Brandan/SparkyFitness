@@ -13,6 +13,8 @@ interface DiaryEntrySelectionBarProps {
   cancelSelection: () => void;
   confirmDelete: () => void;
   openMove: () => void;
+  /** Changes the selected rows back to planned; left out where it can't. */
+  changeToPlanned?: () => void;
 }
 
 export function createDiaryEntrySelectionHeader(
@@ -23,9 +25,25 @@ export function createDiaryEntrySelectionHeader(
     cancelSelection,
     confirmDelete,
     openMove,
+    changeToPlanned,
   }: DiaryEntrySelectionBarProps
 ) {
   const disabled = selectedCount === 0 || isPending;
+  const planned = changeToPlanned
+    ? [
+        {
+          kind: 'icon' as const,
+          sfSymbol: 'calendar.badge.clock',
+          ionicon: 'calendar-outline',
+          accessibilityLabel: t('diarySelection.changeToPlanned', {
+            defaultValue: 'Change to planned',
+          }),
+          identifier: 'diary-selection-planned',
+          onPress: () => changeToPlanned(),
+          disabled,
+        },
+      ]
+    : [];
   return {
     title: t('diarySelection.count', {
       count: selectedCount,
@@ -39,6 +57,7 @@ export function createDiaryEntrySelectionHeader(
       disabled: isPending,
     },
     right: [
+      ...planned,
       {
         kind: 'icon',
         sfSymbol: 'arrow.left.arrow.right',
@@ -67,11 +86,9 @@ export default function DiaryEntrySelectionBar(
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const textColor = useCSSVariable('--color-text-primary') as string;
-  const {
-    title,
-    left,
-    right: [move, remove],
-  } = createDiaryEntrySelectionHeader(t, props);
+  const { title, left, right } = createDiaryEntrySelectionHeader(t, props);
+  const planned = props.changeToPlanned ? right[0] : null;
+  const [move, remove] = right.slice(planned ? 1 : 0);
   return (
     <View style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center gap-2 border-b border-border px-3 py-2">
@@ -87,6 +104,16 @@ export default function DiaryEntrySelectionBar(
         <Text className="flex-1 text-sm font-semibold text-text-primary">
           {title}
         </Text>
+        {planned ? (
+          <Button
+            variant="ghost"
+            onPress={planned.onPress}
+            disabled={planned.disabled}
+            accessibilityLabel={planned.accessibilityLabel}
+          >
+            {t('diarySelection.planned', { defaultValue: 'Planned' })}
+          </Button>
+        ) : null}
         <Button variant="ghost" onPress={move.onPress} disabled={move.disabled}>
           {move.accessibilityLabel}
         </Button>

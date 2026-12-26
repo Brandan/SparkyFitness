@@ -192,3 +192,14 @@ it('keeps failed deletions selected without retrying entries already removed', a
   expect(deleteFoodEntry).toHaveBeenCalledTimes(1);
   expect(deleteFoodEntryMeal).toHaveBeenCalledTimes(1);
 });
+
+it('lists each selected row once for changing back to planned', () => {
+  const { result } = renderSelection();
+  act(() => result.current.rowSelection(oats)?.onToggle?.());
+  act(() => result.current.rowSelection(ingredient1)?.onToggle?.());
+
+  expect(result.current.selectedPlannableRows).toEqual([
+    { kind: 'foodEntry', id: 'Oats' },
+    { kind: 'foodEntryMeal', id: 'group' },
+  ]);
+});

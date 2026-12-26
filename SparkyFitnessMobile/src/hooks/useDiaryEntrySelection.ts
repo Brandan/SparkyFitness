@@ -101,6 +101,20 @@ export function useDiaryEntrySelection({
       )
     : [];
 
+  // Each selected row once, as the diary row the server changes back to
+  // planned: a food inside a logged meal stands for the whole logged meal, as
+  // it does for move and delete.
+  const selectedPlannableRows = [
+    ...new Map(
+      selectedEntries.map((entry) => [
+        selectionKey(entry),
+        entry.food_entry_meal_id
+          ? { kind: 'foodEntryMeal' as const, id: entry.food_entry_meal_id }
+          : { kind: 'foodEntry' as const, id: entry.id },
+      ])
+    ).values(),
+  ];
+
   const dismissMove = useCallback(() => setMoveSelection(null), []);
   const cancelSelection = useCallback(() => {
     setSelection(null);
@@ -284,6 +298,7 @@ export function useDiaryEntrySelection({
   return {
     isSelecting: !!activeKeys,
     selectedCount: selectedEntries.length,
+    selectedPlannableRows,
     isPending,
     rowSelection,
     cancelSelection,
