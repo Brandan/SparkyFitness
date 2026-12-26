@@ -135,32 +135,42 @@ def main() -> None:
     # classic per-size iPhone breakdown, not a single "universal" image --
     # App Store Connect's validator rejected a universal-only set with
     # ITMS-90895 ("No such asset is present in the asset catalog") and
-    # flagged the missing 120x120 (ITMS-90890). iPhone-only sizes, since
-    # app.config.ts sets `supportsTablet: false`.
+    # flagged the missing 120x120 (ITMS-90890). app.config.ts sets
+    # `supportsTablet: true`, so the iPad sizes are needed too: without the
+    # 152x152 and 167x167 ones App Store Connect sends ITMS-90892.
     alt_dark_set = mobile / "assets/icons/alt-icon-dark.appiconset"
     alt_dark_sizes = {
-        "icon-20x20@2x.png": ("20x20", "2x", 40),
-        "icon-20x20@3x.png": ("20x20", "3x", 60),
-        "icon-29x29@2x.png": ("29x29", "2x", 58),
-        "icon-29x29@3x.png": ("29x29", "3x", 87),
-        "icon-40x40@2x.png": ("40x40", "2x", 80),
-        "icon-40x40@3x.png": ("40x40", "3x", 120),
-        "icon-60x60@2x.png": ("60x60", "2x", 120),
-        "icon-60x60@3x.png": ("60x60", "3x", 180),
+        "icon-20x20@2x.png": ("iphone", "20x20", "2x", 40),
+        "icon-20x20@3x.png": ("iphone", "20x20", "3x", 60),
+        "icon-29x29@2x.png": ("iphone", "29x29", "2x", 58),
+        "icon-29x29@3x.png": ("iphone", "29x29", "3x", 87),
+        "icon-40x40@2x.png": ("iphone", "40x40", "2x", 80),
+        "icon-40x40@3x.png": ("iphone", "40x40", "3x", 120),
+        "icon-60x60@2x.png": ("iphone", "60x60", "2x", 120),
+        "icon-60x60@3x.png": ("iphone", "60x60", "3x", 180),
+        "icon-ipad-20x20@1x.png": ("ipad", "20x20", "1x", 20),
+        "icon-ipad-20x20@2x.png": ("ipad", "20x20", "2x", 40),
+        "icon-ipad-29x29@1x.png": ("ipad", "29x29", "1x", 29),
+        "icon-ipad-29x29@2x.png": ("ipad", "29x29", "2x", 58),
+        "icon-ipad-40x40@1x.png": ("ipad", "40x40", "1x", 40),
+        "icon-ipad-40x40@2x.png": ("ipad", "40x40", "2x", 80),
+        "icon-ipad-76x76@1x.png": ("ipad", "76x76", "1x", 76),
+        "icon-ipad-76x76@2x.png": ("ipad", "76x76", "2x", 152),
+        "icon-ipad-83.5x83.5@2x.png": ("ipad", "83.5x83.5", "2x", 167),
     }
-    for filename, (_, _, px) in alt_dark_sizes.items():
+    for filename, (_, _, _, px) in alt_dark_sizes.items():
         render(icon_svg(px, px, DARK, 0.62), alt_dark_set / filename, px, px, bg="#121212")
     (alt_dark_set / "Contents.json").write_text(
         json.dumps(
             {
                 "images": [
                     {
-                        "idiom": "iphone",
+                        "idiom": idiom,
                         "size": size,
                         "scale": scale,
                         "filename": filename,
                     }
-                    for filename, (size, scale, _) in alt_dark_sizes.items()
+                    for filename, (idiom, size, scale, _) in alt_dark_sizes.items()
                 ],
                 "info": {"version": 1, "author": "xcode"},
             },
