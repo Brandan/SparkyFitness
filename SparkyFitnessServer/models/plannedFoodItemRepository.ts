@@ -1,6 +1,8 @@
 // @ts-expect-error TS(7016): Could not find a declaration file for module 'pg-format'.
 import format from 'pg-format';
 import type {
+  ConvertToPlannedBody,
+  ConvertToPlannedSkipReason,
   CreatePlannedFoodBody,
   CreatePlannedMealBody,
   PlannedItemChanges,
@@ -666,6 +668,263 @@ async function deleteEntry(userId: string, entryId: string): Promise<void> {
   }
 }
 
+type DiaryRowRef = ConvertToPlannedBody['rows'][number];
+
+export interface ConvertedToPlanned {
+  /** New planned item ids per row sent, in order, with each one's day. */
+  created: { row: DiaryRowRef; ids: string[]; date: string }[];
+  skipped: { row: DiaryRowRef; reason: ConvertToPlannedSkipReason }[];
+}
+
+/**
+ * The planned amount of a saved meal that writes the same foods as a logged
+ * meal did. A planned meal scales its foods by quantity over serving size
+ * times total servings; a logged meal by quantity over its own total servings
+ * (or, for rows saved before that change, by the quantity in servings).
+ * Rounded to the column's two decimals.
+ */
+export function plannedMealQuantityForLogged(
+  logged: {
+    quantity: number;
+    unit: string | null;
+    legacy_serving_unit_math: boolean;
+    entry_total_servings: number | null;
+  },
+  meal: { serving_size: number; serving_unit: string; total_servings: number }
+): number {
+  const servingSize = meal.serving_size > 0 ? meal.serving_size : 1;
+  const totalServings = meal.total_servings > 0 ? meal.total_servings : 1;
+  let multiplier: number;
+  if (logged.legacy_serving_unit_math && logged.unit === 'serving') {
+    multiplier = logged.quantity;
+  } else {
+    const loggedTotal =
+      logged.entry_total_servings && logged.entry_total_servings > 0
+        ? logged.entry_total_servings
+        : meal.serving_unit === 'serving'
+          ? totalServings
+          : servingSize * totalServings;
+    multiplier = logged.quantity / loggedTotal;
+  }
+  return Math.round(multiplier * servingSize * totalServings * 100) / 100;
+}
+
+interface LoggedFoodRow {
+  id: string;
+  food_id: string | null;
+  variant_id: string | null;
+  quantity: string | number;
+  unit: string;
+  meal_type_id: string;
+  entry_date: string;
+  entry_time: string | null;
+  sort_order: number | null;
+  food_entry_meal_id: string | null;
+  variant_ok: boolean;
+  has_water: boolean;
+}
+
+const LOGGED_FOOD_COLUMNS = `fe.id, fe.food_id, fe.variant_id, fe.quantity, fe.unit,
+  fe.meal_type_id, to_char(fe.entry_date, 'YYYY-MM-DD') AS entry_date,
+  to_char(fe.entry_time, 'HH24:MI') AS entry_time, fe.sort_order, fe.food_entry_meal_id,
+  (fv.id IS NOT NULL AND fv.food_id = fe.food_id) AS variant_ok,
+  EXISTS (SELECT 1 FROM water_intake_entries w WHERE w.food_entry_id = fe.id) AS has_water`;
+
+/**
+ * Turns logged diary rows into one-off planned items, in one transaction: each
+ * food becomes a planned food and each logged meal a planned saved meal (a
+ * logged meal whose saved meal is gone becomes its foods), on the same day,
+ * meal, time and place, and the logged row is removed. A row that cannot be
+ * planned is left as it was and reported.
+ */
+async function convertDiaryRowsToPlanned(
+  userId: string,
+  rows: DiaryRowRef[]
+): Promise<ConvertedToPlanned> {
+  const client = await getClient(userId);
+  const result: ConvertedToPlanned = { created: [], skipped: [] };
+  const insertFood = async (food: LoggedFoodRow, sortOrder: number | null) => {
+    const inserted = await client.query(
+      `INSERT INTO planned_food_items
+         (user_id, plan_date, meal_type_id, food_id, variant_id, quantity, unit, entry_time, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id`,
+      [
+        userId,
+        food.entry_date,
+        food.meal_type_id,
+        food.food_id,
+        food.variant_id,
+        Math.round(Number(food.quantity) * 100) / 100,
+        food.unit,
+        food.entry_time,
+        sortOrder,
+      ]
+    );
+    return inserted.rows[0].id as string;
+  };
+  const usableFood = (food: LoggedFoodRow) =>
+    food.food_id !== null &&
+    food.variant_id !== null &&
+    food.variant_ok &&
+    Number(food.quantity) > 0;
+  try {
+    await client.query('BEGIN');
+    for (const row of rows) {
+      if (row.kind === 'foodEntry') {
+        const found = await client.query(
+          `SELECT ${LOGGED_FOOD_COLUMNS}
+           FROM food_entries fe
+           LEFT JOIN food_variants fv ON fv.id = fe.variant_id
+           WHERE fe.id = $1 AND fe.user_id = $2
+           FOR UPDATE OF fe`,
+          [row.id, userId]
+        );
+        const food = found.rows[0] as LoggedFoodRow | undefined;
+        if (!food) {
+          result.skipped.push({ row, reason: 'not_found' });
+        } else if (food.food_entry_meal_id) {
+          result.skipped.push({ row, reason: 'in_meal' });
+        } else if (food.has_water) {
+          result.skipped.push({ row, reason: 'linked_water' });
+        } else if (!usableFood(food)) {
+          result.skipped.push({ row, reason: 'food_missing' });
+        } else {
+          const id = await insertFood(food, food.sort_order);
+          await client.query(
+            'DELETE FROM food_entries WHERE id = $1 AND user_id = $2',
+            [food.id, userId]
+          );
+          result.created.push({ row, ids: [id], date: food.entry_date });
+        }
+        continue;
+      }
+
+      const found = await client.query(
+        `SELECT fem.id, fem.meal_template_id, fem.meal_type_id, fem.quantity, fem.unit,
+                fem.legacy_serving_unit_math, fem.entry_total_servings, fem.sort_order,
+                to_char(fem.entry_date, 'YYYY-MM-DD') AS entry_date,
+                to_char(fem.entry_time, 'HH24:MI') AS entry_time,
+                m.id AS meal_id, m.serving_size, m.serving_unit, m.total_servings
+         FROM food_entry_meals fem
+         LEFT JOIN meals m ON m.id = fem.meal_template_id
+         WHERE fem.id = $1 AND fem.user_id = $2
+         FOR UPDATE OF fem`,
+        [row.id, userId]
+      );
+      const meal = found.rows[0] as
+        | {
+            id: string;
+            meal_type_id: string;
+            quantity: string | number;
+            unit: string | null;
+            legacy_serving_unit_math: boolean;
+            entry_total_servings: string | number | null;
+            sort_order: number | null;
+            entry_date: string;
+            entry_time: string | null;
+            meal_id: string | null;
+            serving_size: string | number | null;
+            serving_unit: string | null;
+            total_servings: string | number | null;
+          }
+        | undefined;
+      if (!meal) {
+        result.skipped.push({ row, reason: 'not_found' });
+        continue;
+      }
+      const components = (
+        await client.query(
+          `SELECT ${LOGGED_FOOD_COLUMNS}
+           FROM food_entries fe
+           LEFT JOIN food_variants fv ON fv.id = fe.variant_id
+           WHERE fe.food_entry_meal_id = $1 AND fe.user_id = $2
+           ORDER BY fe.created_at ASC, fe.id ASC
+           FOR UPDATE OF fe`,
+          [meal.id, userId]
+        )
+      ).rows as LoggedFoodRow[];
+      if (components.some((food) => food.has_water)) {
+        result.skipped.push({ row, reason: 'linked_water' });
+        continue;
+      }
+
+      let ids: string[];
+      if (meal.meal_id) {
+        const quantity = plannedMealQuantityForLogged(
+          {
+            quantity: Number(meal.quantity) || 1,
+            unit: meal.unit,
+            legacy_serving_unit_math: meal.legacy_serving_unit_math === true,
+            entry_total_servings:
+              meal.entry_total_servings === null
+                ? null
+                : Number(meal.entry_total_servings),
+          },
+          {
+            serving_size: Number(meal.serving_size) || 1,
+            serving_unit: meal.serving_unit || 'serving',
+            total_servings: Number(meal.total_servings) || 1,
+          }
+        );
+        if (!(quantity > 0)) {
+          result.skipped.push({ row, reason: 'empty' });
+          continue;
+        }
+        const inserted = await client.query(
+          `INSERT INTO planned_food_items
+             (user_id, plan_date, meal_type_id, meal_id, quantity, unit, entry_time, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           RETURNING id`,
+          [
+            userId,
+            meal.entry_date,
+            meal.meal_type_id,
+            meal.meal_id,
+            quantity,
+            meal.serving_unit || 'serving',
+            meal.entry_time,
+            meal.sort_order,
+          ]
+        );
+        ids = [inserted.rows[0].id as string];
+      } else {
+        // The saved meal is gone: plan the foods it logged, in its place.
+        if (components.length === 0) {
+          result.skipped.push({ row, reason: 'empty' });
+          continue;
+        }
+        if (!components.every(usableFood)) {
+          result.skipped.push({ row, reason: 'food_missing' });
+          continue;
+        }
+        ids = [];
+        for (const food of components) {
+          ids.push(
+            await insertFood(
+              { ...food, entry_time: meal.entry_time ?? food.entry_time },
+              meal.sort_order
+            )
+          );
+        }
+      }
+      // Its foods go with it (ON DELETE CASCADE).
+      await client.query(
+        'DELETE FROM food_entry_meals WHERE id = $1 AND user_id = $2',
+        [meal.id, userId]
+      );
+      result.created.push({ row, ids, date: meal.entry_date });
+    }
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export {
   getOpenItemsForDay,
   getById,
@@ -680,6 +939,7 @@ export {
   addMealToDiary,
   replacePlanItemWithCopy,
   deleteEntry,
+  convertDiaryRowsToPlanned,
 };
 export default {
   getOpenItemsForDay,
@@ -695,4 +955,5 @@ export default {
   addMealToDiary,
   replacePlanItemWithCopy,
   deleteEntry,
+  convertDiaryRowsToPlanned,
 };

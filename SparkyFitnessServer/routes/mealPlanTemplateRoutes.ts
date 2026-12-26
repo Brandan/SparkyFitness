@@ -12,6 +12,7 @@ import {
   createPlannedMealBodySchema,
   editPlanItemBodySchema,
   updatePlannedFoodBodySchema,
+  convertToPlannedBodySchema,
   plannedMealActionBodySchema,
   plannedMealRestoreBodySchema,
   plannedMealsQuerySchema,
@@ -439,6 +440,46 @@ router.post(
         .json(
           await plannedMealService.createPlannedMeal(req.userId, parsed.data)
         );
+    } catch (error) {
+      sendPlannedMealError(error, res, next);
+    }
+  }
+);
+
+/**
+ * @swagger
+ * /meal-plan-templates/planned/from-diary:
+ *   post:
+ *     summary: Change logged diary rows back to planned
+ *     tags: [Nutrition & Meals]
+ *     description: >
+ *       Each logged food or meal sent becomes a one-off planned item on the
+ *       same day, meal and time, in the same place, and leaves the diary (and
+ *       its totals). A logged meal is planned as its saved meal at the same
+ *       portion, or as its foods when the saved meal is gone. Rows that cannot
+ *       be planned (food no longer in the library, a food inside a logged
+ *       meal, a drink counted as water) are left as they were and listed in
+ *       skipped. Undo by adding the returned items to the diary.
+ *     responses:
+ *       200:
+ *         description: The new planned items and the rows that were skipped.
+ *       400:
+ *         description: Invalid request body.
+ */
+router.post(
+  '/planned/from-diary',
+  authenticate,
+  checkPermissionMiddleware('diary'),
+  async (req, res, next) => {
+    const parsed = convertToPlannedBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid request' });
+      return;
+    }
+    try {
+      res.json(
+        await plannedMealService.convertToPlanned(req.userId, parsed.data)
+      );
     } catch (error) {
       sendPlannedMealError(error, res, next);
     }

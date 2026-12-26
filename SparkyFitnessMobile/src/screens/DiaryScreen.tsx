@@ -58,7 +58,9 @@ import BelowNativeHeader from '../components/BelowNativeHeader';
 import { useAppPreferencesStore } from '../stores/appPreferencesStore';
 import EmptyDayIllustration from '../components/EmptyDayIllustration';
 import ExerciseSummary from '../components/ExerciseSummary';
-import FoodSummary from '../components/FoodSummary';
+import FoodSummary, { type LoggedDiaryRow } from '../components/FoodSummary';
+import { loggedPlannableRows } from '../utils/mealRows';
+import { useChangeToPlanned } from '../hooks/useChangeToPlanned';
 import { usePlannedMeals } from '../hooks/usePlannedMeals';
 import MeasurementsSummary from '../components/MeasurementsSummary';
 import CopyFoodEntrySheet, {
@@ -289,6 +291,7 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
   });
   const moveSheetRef = useRef<CopyMealSheetRef>(null);
   const copyMealSheetRef = useRef<CopyMealSheetRef>(null);
+  const { changeToPlanned } = useChangeToPlanned(selectedDate);
   const { copyMeal, isPending: isCopyingMeal } = useCopyFoodEntries({
     onSuccess: () => copyMealSheetRef.current?.dismiss(),
   });
@@ -849,7 +852,12 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
                   })
               : undefined,
             onMoveMeal: (group: MealGroup) => openMove(group.entries),
+            onChangeMealToPlanned: (group: MealGroup) =>
+              changeToPlanned(loggedPlannableRows(group.entries)),
           },
+      onChangeEntryToPlanned: offline
+        ? undefined
+        : (row: LoggedDiaryRow, name: string) => changeToPlanned([row], name),
     };
     if (!mealTypes.length || diarySelection.isSelecting)
       return <FoodSummary {...foodProps} />;

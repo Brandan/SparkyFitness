@@ -52,7 +52,14 @@ export interface MealMenuActions {
   onCopyMeal?: (group: MealGroup) => void;
   onCopyMealToFamily?: (group: MealGroup) => void;
   onMoveMeal?: (group: MealGroup) => void;
+  onChangeMealToPlanned?: (group: MealGroup) => void;
 }
+
+/** A logged row that can go back to planned: a food, or a logged meal. */
+export type LoggedDiaryRow = {
+  kind: 'foodEntry' | 'foodEntryMeal';
+  id: string;
+};
 
 interface FoodSummaryProps {
   onAddToMeal?: (id: string) => void;
@@ -66,6 +73,8 @@ interface FoodSummaryProps {
   onAddFood?: () => void;
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
+  /** Changes one logged food or meal back to planned. */
+  onChangeEntryToPlanned?: (row: LoggedDiaryRow, name: string) => void;
   getRowSelection?: (entry: FoodEntry) => FoodRowSelection | undefined;
   onPressMealType?: (
     mealTypeId: string | null,
@@ -95,6 +104,7 @@ interface MealSectionProps {
   getRowSelection?: FoodSummaryProps['getRowSelection'];
   onAdjustServing?: (entry: FoodEntry) => void;
   onCopyEntry?: (entry: FoodEntry) => void;
+  onChangeEntryToPlanned?: FoodSummaryProps['onChangeEntryToPlanned'];
   onPressMealType?: (
     mealTypeId: string | null,
     mealTypeName: string,
@@ -131,6 +141,7 @@ const MealSection: React.FC<MealSectionProps> = ({
   calorieGoal,
   onAdjustServing,
   onCopyEntry,
+  onChangeEntryToPlanned,
   onPressMealType,
   getRowSelection,
   mealActions,
@@ -282,6 +293,31 @@ const MealSection: React.FC<MealSectionProps> = ({
       onPress: () => onMoveMeal(group),
     });
   }
+  if (canActOnMeal && mealActions?.onChangeMealToPlanned) {
+    const onChangeMealToPlanned = mealActions.onChangeMealToPlanned;
+    menuItems.push({
+      key: 'to-planned',
+      label: t('foodSummary.changeAllToPlanned', {
+        defaultValue: 'Change all to planned',
+      }),
+      icon: 'change-to-planned',
+      onPress: () => onChangeMealToPlanned(group),
+    });
+  }
+  // A food or a whole logged meal can go back to planned; a food shown alone
+  // from inside a logged meal cannot (it has no place of its own).
+  const changeToPlannedFor = (row: MealRow) => {
+    const orderRow = row.type === 'logged' ? row.orderRow : null;
+    if (
+      !onChangeEntryToPlanned ||
+      !orderRow ||
+      (orderRow.kind !== 'foodEntry' && orderRow.kind !== 'foodEntryMeal')
+    ) {
+      return undefined;
+    }
+    const target: LoggedDiaryRow = { kind: orderRow.kind, id: orderRow.id };
+    return () => onChangeEntryToPlanned(target, row.name);
+  };
   const [menuAnchor, setMenuAnchor] = useState<AnchorRect | null>(null);
   const menuTriggerRef = useRef<ViewInstance>(null);
 
@@ -530,6 +566,7 @@ const MealSection: React.FC<MealSectionProps> = ({
                       nutrition={calculateEntryNutrition(row.entry)}
                       onAdjustServing={onAdjustServing}
                       onCopy={onCopyEntry}
+                      onChangeToPlanned={changeToPlannedFor(row)}
                       selection={getRowSelection?.(row.entry)}
                     />
                   ) : (
@@ -563,6 +600,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
   onAddFood,
   onAdjustServing,
   onCopyEntry,
+  onChangeEntryToPlanned,
   onPressMealType,
   getRowSelection,
   mealActions,
@@ -611,6 +649,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
           calorieGoal={calorieGoal}
           onAdjustServing={onAdjustServing}
           onCopyEntry={onCopyEntry}
+          onChangeEntryToPlanned={onChangeEntryToPlanned}
           onPressMealType={onPressMealType}
           getRowSelection={getRowSelection}
           mealActions={mealActions}

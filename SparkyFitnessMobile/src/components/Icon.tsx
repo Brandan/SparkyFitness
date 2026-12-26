@@ -212,6 +212,7 @@ const ICON_MAP = {
   'wellness-filled': { sf: 'leaf.fill', ion: 'leaf' },
   medication: { sf: 'pills', ion: 'medkit-outline' },
   calendar: { sf: 'calendar', ion: 'calendar-outline' },
+  'change-to-planned': { sf: 'calendar.badge.clock', ion: 'time-outline' },
   symptoms: { sf: 'cross.case', ion: 'medkit-outline' },
   mood: { sf: 'face.smiling', ion: 'happy-outline' },
   'check-in': { sf: 'checklist', ion: 'checkbox-outline' },
