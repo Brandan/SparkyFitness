@@ -6434,7 +6434,9 @@
     "moveMeal": "Move meal",
     "moveTitle": "Move entries",
     "moveTo": "Move to",
-    "moving": "Moving…"
+    "moving": "Moving…",
+    "planned": "Planned",
+    "changeToPlanned": "Change to planned"
   },
   "copyMeal": {
     "title": "Copy meal: {{meal}}",

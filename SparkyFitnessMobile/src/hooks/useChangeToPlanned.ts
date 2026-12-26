@@ -77,9 +77,15 @@ export function useChangeToPlanned(date: string) {
     }
   };
 
-  /** `name` names a single row in the toast; leave it out for several. */
-  const changeToPlanned = async (rows: DiaryRow[], name?: string) => {
-    if (rows.length === 0 || convert.isPending) return;
+  /**
+   * `name` names a single row in the toast; leave it out for several.
+   * Resolves true when at least one row became planned.
+   */
+  const changeToPlanned = async (
+    rows: DiaryRow[],
+    name?: string
+  ): Promise<boolean> => {
+    if (rows.length === 0 || convert.isPending) return false;
     let result: ConvertToPlannedResponse;
     try {
       result = await convert.mutateAsync(rows);
@@ -90,7 +96,7 @@ export function useChangeToPlanned(date: string) {
           defaultValue: 'Could not change that to planned.',
         }),
       });
-      return;
+      return false;
     }
     const changed = rows.length - result.skipped.length;
     const firstSkip = result.skipped[0];
@@ -107,7 +113,7 @@ export function useChangeToPlanned(date: string) {
             }),
         text2: firstSkip ? reasonText(firstSkip.reason) : undefined,
       });
-      return;
+      return false;
     }
     Toast.show({
       type: 'info',
@@ -143,6 +149,7 @@ export function useChangeToPlanned(date: string) {
         },
       },
     });
+    return true;
   };
 
   return { changeToPlanned, isChanging: convert.isPending };

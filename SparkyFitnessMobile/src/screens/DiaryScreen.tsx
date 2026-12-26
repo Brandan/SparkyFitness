@@ -308,11 +308,25 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
     isSelecting,
     openMove,
     selectedCount,
+    selectedPlannableRows,
   } = diarySelection;
-  const selectionActions = useRef({ cancelSelection, confirmDelete, openMove });
+  const changeSelectionToPlanned = async () => {
+    if (await changeToPlanned(selectedPlannableRows)) cancelSelection();
+  };
+  const selectionActions = useRef({
+    cancelSelection,
+    confirmDelete,
+    openMove,
+    changeSelectionToPlanned,
+  });
   useLayoutEffect(() => {
-    selectionActions.current = { cancelSelection, confirmDelete, openMove };
-  }, [cancelSelection, confirmDelete, openMove]);
+    selectionActions.current = {
+      cancelSelection,
+      confirmDelete,
+      openMove,
+      changeSelectionToPlanned,
+    };
+  });
   useEffect(
     () => navigation.addListener('blur', cancelSelection),
     [navigation, cancelSelection]
@@ -328,6 +342,8 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
         cancelSelection: () => selectionActions.current.cancelSelection(),
         confirmDelete: () => selectionActions.current.confirmDelete(),
         openMove: () => selectionActions.current.openMove(),
+        changeToPlanned: () =>
+          void selectionActions.current.changeSelectionToPlanned(),
       });
       setNativeHeaderItems(headerNavigation, {
         title: selection.title,
@@ -1216,7 +1232,10 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
   const content = (
     <>
       {isSelecting ? (
-        <DiaryEntrySelectionBar {...diarySelection} />
+        <DiaryEntrySelectionBar
+          {...diarySelection}
+          changeToPlanned={() => void changeSelectionToPlanned()}
+        />
       ) : !isConnectionLoading && (isConnected || isOffline) ? (
         <DateNavigator
           title={t('diary.title', { defaultValue: 'Diary' })}

@@ -21,6 +21,7 @@ import CopyFoodEntrySheet, {
   type CopyFoodEntrySheetRef,
 } from '../components/CopyFoodEntrySheet';
 import { createDiaryEntrySelectionHeader } from '../components/DiaryEntrySelectionBar';
+import { useChangeToPlanned } from '../hooks/useChangeToPlanned';
 import { useDiaryEntrySelection } from '../hooks/useDiaryEntrySelection';
 import StatusView from '../components/StatusView';
 import ServerGate from '../components/ServerGate';
@@ -114,6 +115,7 @@ const MealTypeDetailScreen: React.FC<MealTypeDetailScreenProps> = ({
     moveSheetRef,
   });
   const { cancelSelection } = diarySelection;
+  const { changeToPlanned } = useChangeToPlanned(date);
   useEffect(
     () => navigation.addListener('blur', cancelSelection),
     [navigation, cancelSelection]
@@ -264,7 +266,15 @@ const MealTypeDetailScreen: React.FC<MealTypeDetailScreenProps> = ({
 
   const { isSelecting } = diarySelection;
   const selectionHeader = isSelecting
-    ? createDiaryEntrySelectionHeader(t, diarySelection)
+    ? createDiaryEntrySelectionHeader(t, {
+        ...diarySelection,
+        changeToPlanned: () =>
+          void changeToPlanned(diarySelection.selectedPlannableRows).then(
+            (changed) => {
+              if (changed) cancelSelection();
+            }
+          ),
+      })
     : null;
   const header = useScreenHeader({
     title: selectionHeader?.title,
