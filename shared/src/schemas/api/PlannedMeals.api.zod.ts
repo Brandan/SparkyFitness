@@ -165,6 +165,53 @@ export const editPlanItemBodySchema = z
   })
   .strict();
 
+/**
+ * Turn logged diary rows back into planned items: each row becomes a one-off
+ * planned food or meal on the same day, meal and time, and the logged row is
+ * removed. Top-level rows only (a food inside a logged meal goes with its meal).
+ */
+export const convertToPlannedBodySchema = z
+  .object({
+    rows: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['foodEntry', 'foodEntryMeal']),
+            id: z.string().uuid(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+
+/** Why a logged row could not be planned; it is left in the diary as it was. */
+export const convertToPlannedSkipReasonSchema = z.enum([
+  /** Gone, or not this person's. */
+  'not_found',
+  /** Its food or serving is no longer in the library. */
+  'food_missing',
+  /** A food inside a logged meal; plan the meal instead. */
+  'in_meal',
+  /** Logged from a drink container, so it also counts as water. */
+  'linked_water',
+  /** A logged meal with no foods that can be planned. */
+  'empty',
+]);
+
+export const convertToPlannedResponseSchema = z.object({
+  /** The new planned items, in the order of the rows sent. */
+  planned: z.array(plannedMealItemSchema),
+  skipped: z.array(
+    z.object({
+      kind: z.enum(['foodEntry', 'foodEntryMeal']),
+      id: z.string().uuid(),
+      reason: convertToPlannedSkipReasonSchema,
+    })
+  ),
+});
+
 export type CreatePlannedFoodBody = z.infer<typeof createPlannedFoodBodySchema>;
 export type CreatePlannedMealBody = z.infer<typeof createPlannedMealBodySchema>;
 export type UpdatePlannedFoodBody = z.infer<typeof updatePlannedFoodBodySchema>;
@@ -176,4 +223,11 @@ export type PlannedMealActionBody = z.infer<typeof plannedMealActionBodySchema>;
 export type AddedPlannedMeal = z.infer<typeof addedPlannedMealSchema>;
 export type PlannedMealRestoreBody = z.infer<
   typeof plannedMealRestoreBodySchema
+>;
+export type ConvertToPlannedBody = z.infer<typeof convertToPlannedBodySchema>;
+export type ConvertToPlannedSkipReason = z.infer<
+  typeof convertToPlannedSkipReasonSchema
+>;
+export type ConvertToPlannedResponse = z.infer<
+  typeof convertToPlannedResponseSchema
 >;

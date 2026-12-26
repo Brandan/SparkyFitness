@@ -37,6 +37,26 @@ function loggedOrderRow(entry: FoodEntry): MealOrderRow | null {
     : null;
 }
 
+/**
+ * The logged rows of a meal that can go back to planned: each food and each
+ * collapsed logged meal, once. A component food shown on its own is left out.
+ */
+export function loggedPlannableRows(
+  entries: FoodEntry[]
+): { kind: 'foodEntry' | 'foodEntryMeal'; id: string }[] {
+  const seen = new Set<string>();
+  return entries.flatMap((entry) => {
+    const row = loggedOrderRow(entry);
+    if (!row || (row.kind !== 'foodEntry' && row.kind !== 'foodEntryMeal')) {
+      return [];
+    }
+    const key = `${row.kind}:${row.id}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ kind: row.kind, id: row.id }];
+  });
+}
+
 /** The meal's rows in diary order, logged and planned together. */
 export function buildMealRows(
   entries: FoodEntry[],

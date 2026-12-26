@@ -1,6 +1,8 @@
 import { dayOfWeek, sortMealRows } from '@workspace/shared';
 import type {
   AddedPlannedMeal,
+  ConvertToPlannedBody,
+  ConvertToPlannedResponse,
   CreatePlannedFoodBody,
   CreatePlannedMealBody,
   EditPlanItemBody,
@@ -559,6 +561,42 @@ async function setMealOrder(
   return { replaced };
 }
 
+/**
+ * Turns logged diary rows into one-off planned items on the same day, meal,
+ * time and place (for example a meal copied from yesterday that is still to
+ * be eaten). Rows that cannot be planned stay in the diary and are listed.
+ */
+async function convertToPlanned(
+  userId: string,
+  body: ConvertToPlannedBody
+): Promise<ConvertToPlannedResponse> {
+  const { created, skipped } =
+    await plannedFoodItemRepository.convertDiaryRowsToPlanned(
+      userId,
+      body.rows
+    );
+  if (created.length > 0) clearUserTdeeCache(userId);
+  const days = [...new Set(created.map((entry) => entry.date))];
+  const open = new Map<string, PlannedMealItem>();
+  for (const day of days) {
+    for (const item of await plannedFoodItemRepository.getOpenItemsForDay(
+      userId,
+      day
+    )) {
+      open.set(item.item_key, item);
+    }
+  }
+  return {
+    planned: created.flatMap(({ ids }) =>
+      ids.flatMap((id) => {
+        const item = open.get(id);
+        return item ? [item] : [];
+      })
+    ),
+    skipped: skipped.map(({ row, reason }) => ({ ...row, reason })),
+  };
+}
+
 async function assertUsable(
   userId: string,
   mealTypeId: string,
@@ -600,6 +638,7 @@ export {
   updatePlannedFood,
   editPlanItem,
   setMealOrder,
+  convertToPlanned,
 };
 export default {
   getPlannedMeals,
@@ -611,4 +650,5 @@ export default {
   updatePlannedFood,
   editPlanItem,
   setMealOrder,
+  convertToPlanned,
 };

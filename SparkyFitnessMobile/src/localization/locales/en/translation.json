@@ -3072,7 +3072,8 @@
     "moveUp": "Move {{name}} up",
     "moveDown": "Move {{name}} down",
     "reorderError": "Could not reorder. Nothing was changed.",
-    "plannedTotal": "{{total}} planned"
+    "plannedTotal": "{{total}} planned",
+    "changeAllToPlanned": "Change all to planned"
   },
   "exerciseSummary": {
     "tapToAdd": "Tap to add exercise",
@@ -3093,7 +3094,8 @@
     "caloriesShort": "kcal",
     "deleteFood": "Delete food",
     "copy": "Copy",
-    "copyFood": "Copy food"
+    "copyFood": "Copy food",
+    "changeToPlanned": "Change to planned"
   },
   "exerciseRow": {
     "deleteExercise": "Delete exercise"
@@ -12690,6 +12692,21 @@
     "editPlanItemNote": "Changes apply to this day only. Your meal plan stays the same.",
     "moved": "Moved {{name}}",
     "edit": "Edit",
-    "editNamed": "Edit {{name}}"
+    "editNamed": "Edit {{name}}",
+    "changeToPlannedError": "Could not change that to planned.",
+    "couldNotPlanName": "Couldn't plan {{name}}",
+    "couldNotPlanAny": "Couldn't plan these items",
+    "changedToPlanned": "{{name}} is now planned",
+    "changedToPlannedCount_one": "{{count}} item is now planned",
+    "changedToPlannedCount_other": "{{count}} items are now planned",
+    "changedSomeSkipped_one": "{{count}} stayed logged: {{reason}}",
+    "changedSomeSkipped_other": "{{count}} stayed logged: {{reason}}",
+    "skipReason": {
+      "foodMissing": "Its food is no longer in your library.",
+      "linkedWater": "It was logged as a drink and counts as water.",
+      "inMeal": "It is part of a logged meal. Change the meal instead.",
+      "empty": "The meal has no foods to plan.",
+      "notFound": "It is no longer in your diary."
+    }
   }
 }

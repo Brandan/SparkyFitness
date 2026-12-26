@@ -160,6 +160,39 @@ describe('SwipeableFoodRow', () => {
     alertSpy.mockRestore();
   });
 
+  it('offers Change to planned in the long-press menu only when set', () => {
+    const onChangeToPlanned = jest.fn();
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const texts = () =>
+      (alertSpy.mock.calls.at(-1)![2] as { text: string }[]).map((b) => b.text);
+
+    const screen = renderRow(
+      <SwipeableFoodRow
+        entry={createEntry()}
+        nutrition={{ calories: 120, protein: 15, carbs: 8, fat: 2 }}
+        onChangeToPlanned={onChangeToPlanned}
+      />
+    );
+    fireEvent(screen.getByText(/Greek Yogurt/), 'longPress');
+    const buttons = alertSpy.mock.calls[0][2] as {
+      text: string;
+      onPress?: () => void;
+    }[];
+    buttons.find((b) => b.text === 'Change to planned')?.onPress?.();
+    expect(onChangeToPlanned).toHaveBeenCalledTimes(1);
+
+    screen.rerender(
+      <SwipeableFoodRow
+        entry={createEntry()}
+        nutrition={{ calories: 120, protein: 15, carbs: 8, fat: 2 }}
+      />
+    );
+    fireEvent(screen.getByText(/Greek Yogurt/), 'longPress');
+    expect(texts()).not.toContain('Change to planned');
+
+    alertSpy.mockRestore();
+  });
+
   it('shows a Copy swipe action beside Delete when onCopy is set', () => {
     const entry = createEntry();
     const onCopy = jest.fn();

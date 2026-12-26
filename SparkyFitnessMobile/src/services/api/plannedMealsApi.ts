@@ -1,4 +1,6 @@
 import type {
+  ConvertToPlannedBody,
+  ConvertToPlannedResponse,
   EditPlanItemBody,
   AddedPlannedMeal,
   CreatePlannedFoodBody,
@@ -96,6 +98,19 @@ export async function updatePlannedFood(
     serviceName: SERVICE_NAME,
     operation: 'change planned food',
     method: 'PUT',
+    body,
+  });
+}
+
+/** Turns logged diary rows into one-off planned items in the same place. */
+export async function convertToPlanned(
+  body: ConvertToPlannedBody
+): Promise<ConvertToPlannedResponse> {
+  return apiFetch<ConvertToPlannedResponse>({
+    endpoint: `${BASE}/from-diary`,
+    serviceName: SERVICE_NAME,
+    operation: 'change to planned',
+    method: 'POST',
     body,
   });
 }

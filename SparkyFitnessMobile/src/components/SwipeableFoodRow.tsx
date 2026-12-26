@@ -36,6 +36,8 @@ interface SwipeableFoodRowProps {
   onAdjustServing?: (entry: FoodEntry) => void;
   /** Shows a Copy swipe action and menu item when set. */
   onCopy?: (entry: FoodEntry) => void;
+  /** Offers Change to planned in the long-press menu when set. */
+  onChangeToPlanned?: () => void;
   selection?: FoodRowSelection;
 }
 
@@ -44,6 +46,7 @@ const SwipeableFoodRow: React.FC<SwipeableFoodRowProps> = ({
   nutrition,
   onAdjustServing,
   onCopy,
+  onChangeToPlanned,
   selection,
 }) => {
   const { t } = useTranslation();
@@ -180,6 +183,14 @@ const SwipeableFoodRow: React.FC<SwipeableFoodRowProps> = ({
       buttons.push({
         text: t('foodRow.copy', { defaultValue: 'Copy' }),
         onPress: () => onCopy(entry),
+      });
+    }
+    if (onChangeToPlanned) {
+      buttons.push({
+        text: t('foodRow.changeToPlanned', {
+          defaultValue: 'Change to planned',
+        }),
+        onPress: onChangeToPlanned,
       });
     }
     buttons.push({

@@ -22,6 +22,7 @@ import {
   Users,
   Clock,
   MoreHorizontal,
+  CalendarClock,
   UtensilsCrossed,
 } from 'lucide-react';
 import {
@@ -52,6 +53,7 @@ import {
 } from '@/hooks/Diary/useFoodEntries';
 import { toast } from '@/hooks/use-toast';
 import CopyFoodEntryDialog from './CopyFoodEntryDialog';
+import { useChangeToPlanned } from '@/hooks/Diary/useChangeToPlanned';
 import {
   PlannedAddAllButton,
   PlannedMacroFigures,
@@ -423,6 +425,10 @@ const MealCard = ({
       },
     ];
   });
+  // A logged food or meal, or the whole card, can go back to planned.
+  const { changeToPlanned, isChanging } = useChangeToPlanned(selectedDate);
+  const changeAllToPlanned = () =>
+    changeToPlanned(timeRows.map(({ kind, id }) => ({ kind, id })));
 
   const quickInfoPreferences =
     nutrientDisplayPreferences.find(
@@ -772,6 +778,14 @@ const MealCard = ({
                   >
                     <Clock className="mr-2 h-4 w-4" />
                     {t('mealCard.setTimes', 'Set times…')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    disabled={timeRows.length === 0 || isChanging}
+                    onSelect={changeAllToPlanned}
+                  >
+                    <CalendarClock className="mr-2 h-4 w-4" />
+                    {t('mealCard.changeAllToPlanned', 'Change all to planned')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -1163,6 +1177,35 @@ const MealCard = ({
                                     size="icon"
                                     variant="ghost"
                                     className="h-9 w-9 text-muted-foreground"
+                                    disabled={isChanging}
+                                    onClick={() =>
+                                      changeToPlanned(
+                                        [
+                                          {
+                                            kind: isFoodEntryMeal
+                                              ? 'foodEntryMeal'
+                                              : 'foodEntry',
+                                            id: item.id,
+                                          },
+                                        ],
+                                        entryName ?? undefined
+                                      )
+                                    }
+                                    title={t(
+                                      'mealCard.changeToPlanned',
+                                      'Change to planned'
+                                    )}
+                                    aria-label={t(
+                                      'mealCard.changeToPlanned',
+                                      'Change to planned'
+                                    )}
+                                  >
+                                    <CalendarClock className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-9 w-9 text-muted-foreground"
                                     onClick={() => {
                                       debug(
                                         loggingLevel,
@@ -1358,6 +1401,34 @@ const MealCard = ({
                                   aria-label={t('diary.copyItem', 'Copy')}
                                 >
                                   <Copy className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={isChanging}
+                                  onClick={() =>
+                                    changeToPlanned(
+                                      [
+                                        {
+                                          kind: isFoodEntryMeal
+                                            ? 'foodEntryMeal'
+                                            : 'foodEntry',
+                                          id: item.id,
+                                        },
+                                      ],
+                                      entryName ?? undefined
+                                    )
+                                  }
+                                  title={t(
+                                    'mealCard.changeToPlanned',
+                                    'Change to planned'
+                                  )}
+                                  aria-label={t(
+                                    'mealCard.changeToPlanned',
+                                    'Change to planned'
+                                  )}
+                                >
+                                  <CalendarClock className="h-4 w-4" />
                                 </Button>
                                 <Button
                                   size="sm"

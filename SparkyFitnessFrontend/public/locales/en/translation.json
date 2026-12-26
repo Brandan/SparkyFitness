@@ -4927,7 +4927,9 @@
     "logPlanned": "Planned",
     "moreActions": "More for {{mealName}}",
     "setTimes": "Set times…",
-    "copyToDay": "Copy to another day…"
+    "copyToDay": "Copy to another day…",
+    "changeToPlanned": "Change to planned",
+    "changeAllToPlanned": "Change all to planned"
   },
   "checkIn": {
     "newCheckin": "New check-in",
@@ -12892,6 +12894,21 @@
     "timeLabel": "Time (optional)",
     "clearTime": "Clear",
     "movedTo": "Moved {{name}} to {{mealName}}, {{date}}",
-    "amount": "Amount ({{unit}})"
+    "amount": "Amount ({{unit}})",
+    "changeToPlannedError": "Could not change that to planned.",
+    "couldNotPlanName": "Couldn't plan {{name}}",
+    "couldNotPlanAny": "Couldn't plan these items",
+    "changedToPlanned": "{{name}} is now planned",
+    "changedToPlannedCount_one": "{{count}} item is now planned",
+    "changedToPlannedCount_other": "{{count}} items are now planned",
+    "changedSomeSkipped_one": "{{count}} stayed logged: {{reason}}",
+    "changedSomeSkipped_other": "{{count}} stayed logged: {{reason}}",
+    "skipReason": {
+      "foodMissing": "Its food is no longer in your library.",
+      "linkedWater": "It was logged as a drink and counts as water.",
+      "inMeal": "It is part of a logged meal. Change the meal instead.",
+      "empty": "The meal has no foods to plan.",
+      "notFound": "It is no longer in your diary."
+    }
   }
 }

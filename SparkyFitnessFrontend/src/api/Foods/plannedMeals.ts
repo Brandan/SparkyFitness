@@ -1,4 +1,6 @@
 import type {
+  ConvertToPlannedBody,
+  ConvertToPlannedResponse,
   EditPlanItemBody,
   AddedPlannedMeal,
   CreatePlannedFoodBody,
@@ -66,4 +68,11 @@ export const updatePlannedFood = async (
   body: UpdatePlannedFoodBody
 ): Promise<PlannedMealItem> => {
   return await api.put(`/meal-plan-templates/planned/items/${id}`, { body });
+};
+
+/** Turns logged diary rows into one-off planned items in the same place. */
+export const convertToPlanned = async (
+  body: ConvertToPlannedBody
+): Promise<ConvertToPlannedResponse> => {
+  return await api.post('/meal-plan-templates/planned/from-diary', { body });
 };
