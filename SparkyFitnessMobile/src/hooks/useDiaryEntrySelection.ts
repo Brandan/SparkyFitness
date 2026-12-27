@@ -115,6 +115,15 @@ export function useDiaryEntrySelection({
     ).values(),
   ];
 
+  // The one meal every selected row is in, or null.
+  const selectedMealTypeId =
+    selectedEntries.length > 0 &&
+    selectedEntries.every(
+      (entry) => entry.meal_type_id === selectedEntries[0].meal_type_id
+    )
+      ? (selectedEntries[0].meal_type_id ?? null)
+      : null;
+
   const dismissMove = useCallback(() => setMoveSelection(null), []);
   const cancelSelection = useCallback(() => {
     setSelection(null);
@@ -299,6 +308,7 @@ export function useDiaryEntrySelection({
     isSelecting: !!activeKeys,
     selectedCount: selectedEntries.length,
     selectedPlannableRows,
+    selectedMealTypeId,
     isPending,
     rowSelection,
     cancelSelection,

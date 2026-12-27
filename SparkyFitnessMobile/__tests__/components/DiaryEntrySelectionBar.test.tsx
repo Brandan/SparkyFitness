@@ -57,3 +57,23 @@ it('keeps Planned disabled until something is selected', () => {
   fireEvent.press(screen.getByLabelText('Change to planned'));
   expect(changeToPlanned).not.toHaveBeenCalled();
 });
+
+it('reorders only when the selection allows it', () => {
+  const reorder = jest.fn();
+  const props = {
+    selectedCount: 1,
+    isPending: false,
+    cancelSelection: jest.fn(),
+    confirmDelete: jest.fn(),
+    openMove: jest.fn(),
+    reorder,
+  };
+  const blocked = render(<DiaryEntrySelectionBar {...props} reorderDisabled />);
+  fireEvent.press(blocked.getByLabelText('Reorder'));
+  expect(reorder).not.toHaveBeenCalled();
+  blocked.unmount();
+
+  const screen = render(<DiaryEntrySelectionBar {...props} />);
+  fireEvent.press(screen.getByLabelText('Reorder'));
+  expect(reorder).toHaveBeenCalledTimes(1);
+});

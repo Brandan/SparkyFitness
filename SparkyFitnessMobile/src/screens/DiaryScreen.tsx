@@ -58,7 +58,10 @@ import BelowNativeHeader from '../components/BelowNativeHeader';
 import { useAppPreferencesStore } from '../stores/appPreferencesStore';
 import EmptyDayIllustration from '../components/EmptyDayIllustration';
 import ExerciseSummary from '../components/ExerciseSummary';
-import FoodSummary, { type LoggedDiaryRow } from '../components/FoodSummary';
+import FoodSummary, {
+  type LoggedDiaryRow,
+  type MealReorderRequest,
+} from '../components/FoodSummary';
 import { loggedPlannableRows } from '../utils/mealRows';
 import { useChangeToPlanned } from '../hooks/useChangeToPlanned';
 import { usePlannedMeals } from '../hooks/usePlannedMeals';
@@ -310,14 +313,49 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
     selectedCount,
     selectedPlannableRows,
   } = diarySelection;
+  const { plannedMeals, isLoading: isPlannedLoading } = usePlannedMeals(
+    selectedDate,
+    {
+      enabled: isConnected,
+    }
+  );
   const changeSelectionToPlanned = async () => {
     if (await changeToPlanned(selectedPlannableRows)) cancelSelection();
+  };
+  // Reorder from the select bar puts the selected rows' meal into the same
+  // reorder mode as its menu's Reorder. It needs one meal with two rows.
+  const [reorderRequest, setReorderRequest] = useState<
+    (MealReorderRequest & { date: string }) | null
+  >(null);
+  if (reorderRequest && (isSelecting || reorderRequest.date !== selectedDate)) {
+    setReorderRequest(null);
+  }
+  const { selectedMealTypeId } = diarySelection;
+  const reorderDisabled =
+    !selectedMealTypeId ||
+    loggedPlannableRows(
+      (summary?.foodEntries ?? []).filter(
+        (entry) => entry.meal_type_id === selectedMealTypeId
+      )
+    ).length +
+      plannedMeals.filter((item) => item.meal_type_id === selectedMealTypeId)
+        .length <
+      2;
+  const reorderSelection = () => {
+    if (!selectedMealTypeId || reorderDisabled) return;
+    cancelSelection();
+    setReorderRequest({
+      date: selectedDate,
+      mealTypeId: selectedMealTypeId,
+      nonce: Date.now(),
+    });
   };
   const selectionActions = useRef({
     cancelSelection,
     confirmDelete,
     openMove,
     changeSelectionToPlanned,
+    reorderSelection,
   });
   useLayoutEffect(() => {
     selectionActions.current = {
@@ -325,6 +363,7 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
       confirmDelete,
       openMove,
       changeSelectionToPlanned,
+      reorderSelection,
     };
   });
   useEffect(
@@ -344,6 +383,8 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
         openMove: () => selectionActions.current.openMove(),
         changeToPlanned: () =>
           void selectionActions.current.changeSelectionToPlanned(),
+        reorder: () => selectionActions.current.reorderSelection(),
+        reorderDisabled,
       });
       setNativeHeaderItems(headerNavigation, {
         title: selection.title,
@@ -440,6 +481,7 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
     navigation,
     openCalendar,
     openFamilyDiaries,
+    reorderDisabled,
     selectedCount,
     selectedDate,
     t,
@@ -570,12 +612,6 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
 
   const { startLiveWorkout } = useStartLiveWorkout(navigation);
   const { plans: activePlans } = useActiveWorkoutPlans(selectedDate);
-  const { plannedMeals, isLoading: isPlannedLoading } = usePlannedMeals(
-    selectedDate,
-    {
-      enabled: isConnected,
-    }
-  );
   // Planned meals are not entries, so they sit beside the totals, never in them.
   const plannedTotals = useMemo(
     () => sumPlannedNutrition(plannedMeals),
@@ -848,6 +884,7 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
       onPressMealType:
         offline || diarySelection.isSelecting ? undefined : openMealTypeDetail,
       getRowSelection: offline ? undefined : diarySelection.rowSelection,
+      reorderRequest: offline ? null : reorderRequest,
       mealActions: offline
         ? undefined
         : {
@@ -1235,6 +1272,8 @@ const DiaryScreen: React.FC<DiaryScreenProps> = ({ navigation }) => {
         <DiaryEntrySelectionBar
           {...diarySelection}
           changeToPlanned={() => void changeSelectionToPlanned()}
+          reorder={reorderSelection}
+          reorderDisabled={reorderDisabled}
         />
       ) : !isConnectionLoading && (isConnected || isOffline) ? (
         <DateNavigator
