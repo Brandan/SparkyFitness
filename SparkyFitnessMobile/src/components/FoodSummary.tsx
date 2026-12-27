@@ -83,6 +83,16 @@ interface FoodSummaryProps {
   ) => void;
   /** Whole-meal actions offered in the menu on the meal's icon. */
   mealActions?: MealMenuActions;
+  /**
+   * Puts one meal into reorder mode, as its menu's Reorder does. A new
+   * `nonce` asks again.
+   */
+  reorderRequest?: MealReorderRequest | null;
+}
+
+export interface MealReorderRequest {
+  mealTypeId: string;
+  nonce: number;
 }
 
 const MEAL_EMOJIS: Record<string, string> = {
@@ -111,6 +121,7 @@ interface MealSectionProps {
     entries: FoodEntry[]
   ) => void;
   mealActions?: MealMenuActions;
+  reorderRequest?: MealReorderRequest | null;
 }
 
 const EmptyState: React.FC<{ onAddFood?: () => void }> = ({ onAddFood }) => {
@@ -145,6 +156,7 @@ const MealSection: React.FC<MealSectionProps> = ({
   onPressMealType,
   getRowSelection,
   mealActions,
+  reorderRequest,
 }: MealSectionProps) => {
   const { t } = useTranslation();
   const accentPrimary = useCSSVariable('--color-accent-primary') as string;
@@ -200,6 +212,18 @@ const MealSection: React.FC<MealSectionProps> = ({
     plannedActions.states.size === 0 &&
     rows.every((row) => row.orderRow !== null);
   const [reordering, setReordering] = useState(false);
+  // A Reorder asked for from outside the card (the Diary's select bar).
+  const [handledReorderNonce, setHandledReorderNonce] = useState<number | null>(
+    null
+  );
+  if (
+    reorderRequest &&
+    reorderRequest.nonce !== handledReorderNonce &&
+    reorderRequest.mealTypeId === group.mealTypeId
+  ) {
+    setHandledReorderNonce(reorderRequest.nonce);
+    if (canReorder) setReordering(true);
+  }
   const signature = rows.map((row) => row.key).join(',');
   const [override, setOverride] = useState<{
     signature: string;
@@ -604,6 +628,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
   onPressMealType,
   getRowSelection,
   mealActions,
+  reorderRequest,
 }) => {
   const plannedItems = planned?.items ?? [];
 
@@ -653,6 +678,7 @@ const FoodSummary: React.FC<FoodSummaryProps> = ({
           onPressMealType={onPressMealType}
           getRowSelection={getRowSelection}
           mealActions={mealActions}
+          reorderRequest={reorderRequest}
         />
       ))}
     </View>

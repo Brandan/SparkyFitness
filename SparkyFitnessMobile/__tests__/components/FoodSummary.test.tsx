@@ -436,6 +436,44 @@ describe('FoodSummary', () => {
       expect(texts).toEqual(['Berries', 'Oats']);
     });
 
+    it('starts Reorder when the screen asks for that meal', () => {
+      const props = {
+        foodEntries: [entry('a', 'sys-b', 'breakfast', { food_name: 'Oats' })],
+        mealTypes,
+        planned: {
+          items: [planned('Berries', 'sys-b')],
+          date: '2026-10-24',
+        },
+      };
+      const view = render(<FoodSummary {...props} />);
+      expect(view.queryByLabelText('Move Oats down')).toBeNull();
+
+      view.rerender(
+        <FoodSummary
+          {...props}
+          reorderRequest={{ mealTypeId: 'sys-b', nonce: 1 }}
+        />
+      );
+      expect(view.getByLabelText('Move Oats down')).toBeTruthy();
+    });
+
+    it('ignores a Reorder request for another meal', () => {
+      const view = render(
+        <FoodSummary
+          foodEntries={[
+            entry('a', 'sys-b', 'breakfast', { food_name: 'Oats' }),
+          ]}
+          mealTypes={mealTypes}
+          planned={{
+            items: [planned('Berries', 'sys-b')],
+            date: '2026-10-24',
+          }}
+          reorderRequest={{ mealTypeId: 'sys-l', nonce: 1 }}
+        />
+      );
+      expect(view.queryByLabelText('Move Oats down')).toBeNull();
+    });
+
     it('offers no Reorder for a single row', () => {
       const view = render(
         <FoodSummary

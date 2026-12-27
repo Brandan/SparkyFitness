@@ -529,6 +529,10 @@ describe('DiaryScreen selection on iOS', () => {
       }),
       expect.objectContaining({
         type: 'button',
+        accessibilityLabel: 'diarySelection.reorder',
+      }),
+      expect.objectContaining({
+        type: 'button',
         accessibilityLabel: 'diarySelection.move',
         disabled: false,
       }),
@@ -538,7 +542,7 @@ describe('DiaryScreen selection on iOS', () => {
         disabled: false,
       }),
     ]);
-    const move = right?.[1];
+    const move = right?.[2];
     if (move?.type !== 'button') throw new Error('Expected Move button');
     act(() => move.onPress());
     expect(mockPresentDiaryMove).toHaveBeenCalledWith(
@@ -568,6 +572,15 @@ describe('DiaryScreen selection on iOS', () => {
     expect(view.queryByTestId('date-navigator')).toBeNull();
     fireEvent.press(view.getByLabelText('common.cancel'));
     expect(view.getByTestId('date-navigator')).toBeTruthy();
+  });
+
+  test('opens the move sheet from the screen header when native tabs are off', () => {
+    mockUseNativeIOSTabsActive.mockReturnValue(false);
+    const view = renderScreen();
+
+    fireEvent(view.getByTestId('food-select-oats'), 'longPress');
+    fireEvent.press(view.getByText('diarySelection.move'));
+    expect(mockPresentDiaryMove).toHaveBeenCalledTimes(1);
   });
 });
 
